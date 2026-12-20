@@ -149,6 +149,7 @@ FRENCH = {
     'Owner': 'Propriétaire', 'Guest': 'Invité', 'connected': 'connecté', 'connecting…': 'connexion…',
     'Disconnect': 'Déconnecter',
     'Wants to connect to this PC': 'Veut se connecter à ce PC',
+    'Connection request': 'Demande de connexion', '{} wants to connect to this PC': '{} veut se connecter à ce PC',
     'Reject': 'Refuser', 'Approve': 'Accepter', 'Always allow': 'Toujours autoriser',
     'Permissions:': 'Permissions :', 'Keyboard': 'Clavier', 'Mouse': 'Souris', 'Gamepad': 'Manette',
     'Parsec client connected': 'Client Parsec connecté', 'Parsec client disconnected': 'Client Parsec déconnecté',
@@ -287,6 +288,7 @@ SPANISH = {
     'Parsec client connected': 'Cliente de Parsec conectado', 'Parsec client disconnected': 'Cliente de Parsec desconectado',
     ' (owner)': ' (propietario)',
     'Wants to connect to this PC': 'Quiere conectarse a esta PC',
+    'Connection request': 'Solicitud de conexión', '{} wants to connect to this PC': '{} quiere conectarse a esta PC',
     'Reject': 'Rechazar', 'Approve': 'Aceptar', 'Always allow': 'Aceptar siempre',
     'Permissions:': 'Permisos:', 'Keyboard': 'Teclado', 'Mouse': 'Mouse', 'Gamepad': 'Mando',
     # log

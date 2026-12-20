@@ -1,6 +1,6 @@
 # Open Parsec for Linux
 
-> **Versión modificada (fork no oficial).** Basada en Open Parsec 0.2.0 de [cottarts/Open-Parsec-for-Linux](https://github.com/cottarts/Open-Parsec-for-Linux). Agrega soporte para niri/Wayland (conectores `HDMI-A-1`/`HDMI-A-2`), interfaz en español, aprobación de invitados, permisos de entrada, límites de códec H.264, correcciones de NVENC y salida dual. Licencia MIT: ver `LICENSE` y `UPSTREAM.md`.
+> **Versión modificada (fork no oficial).** Basada en Open Parsec 0.2.0 de [cottarts/Open-Parsec-for-Linux](https://github.com/cottarts/Open-Parsec-for-Linux). Agrega soporte para niri/Wayland (conectores `HDMI-A-1`/`HDMI-A-2`), interfaz en español, aprobación de invitados con notificaciones y avisos con foto de perfil de Parsec, permisos de entrada, límites de códec H.264, correcciones de NVENC y salida dual. Licencia MIT: ver `LICENSE` y `UPSTREAM.md`.
 
 A Linux host compatible with Parsec clients, based on [Lowlat](https://github.com/nomi-san/lowlat).
 See [release notes](RELEASE-NOTES.md) for per-display controls, connector requirements, Polkit permissions and known limitations.
@@ -23,8 +23,8 @@ The host uses Parsec services. Other computers, friends and outgoing connections
 Descargá el `.deb` y su `.sha256` desde la página de Releases de este fork, y luego:
 
 ```sh
-sha256sum -c open-parsec_0.2.0-mejorado1_amd64.deb.sha256
-sudo apt install ./open-parsec_0.2.0-mejorado1_amd64.deb
+sha256sum -c open-parsec_0.2.0-mejorado2_amd64.deb.sha256
+sudo apt install ./open-parsec_0.2.0-mejorado2_amd64.deb
 sudo open-parsec-login --install
 systemctl --user daemon-reload && systemctl --user enable --now open-parsec-session.service
 python3 /opt/open-parsec/scripts/setup-desktop.py

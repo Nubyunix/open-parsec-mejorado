@@ -769,6 +769,8 @@ pub(crate) struct Introduced {
     pub(crate) from: String,
     /// The account's name, or empty for a peer the service did not name.
     pub(crate) name: String,
+    /// The account id, which lets the desktop show its Parsec avatar.
+    pub(crate) user_id: u64,
 }
 
 /// A guest offer waiting for the host person's decision.
@@ -1415,6 +1417,7 @@ async fn session_loop(
                             Introduced {
                                 from: offer.from.clone(),
                                 name: offer.user.name.clone(),
+                                user_id: offer.user.id,
                             },
                         );
 

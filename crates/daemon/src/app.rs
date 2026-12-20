@@ -484,14 +484,16 @@ pub(crate) fn state(
         .guests()
         .iter()
         .map(|guest| {
-            let name = peers
-                .get(&guest.attempt)
+            let peer = peers.get(&guest.attempt);
+            let name = peer
                 .map(|peer| peer.name.as_str())
                 .filter(|name| !name.is_empty())
                 .map(str::to_owned)
                 .unwrap_or_else(|| format!("guest {}", guest.number));
+            let user_id = peer.map_or(0, |peer| peer.user_id);
             serde_json::json!({
                 "id": guest.number,
+                "user_id": user_id,
                 "owner": guest.owner,
                 "name": name,
                 "connected": established.contains(&guest.attempt),
@@ -1249,6 +1251,7 @@ mod tests {
             full_fps: true,
             host_os: 0,
             fake_output: false,
+            approve_guests: false,
         }
     }
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Open Parsec native management UI, using the authenticated local host channel."""
-import ctypes, json, os, re, socket, subprocess, threading, sys
+import ctypes, json, os, re, socket, subprocess, threading, sys, time
+import urllib.request
 from pathlib import Path
 import gi
 gi.require_version('Gtk', '3.0')
@@ -11,6 +12,8 @@ from host_channel import Channel
 
 LOGO = Path(__file__).with_name('assets') / 'openparsec.png'
 HELPER = '/usr/local/libexec/openparsec-apply'
+AVATAR_URL = 'https://parsecusercontent.com/avatars/{}/avatar'
+AVATAR_MAX_BYTES = 4 * 1024 * 1024
 
 UNIT = 'open-parsecd.service'
 # Config keys of each screen: FPS, bitrate, codec, display connector, DRM connector, role.
@@ -126,6 +129,8 @@ class App(Gtk.Application):
         self.state = {}; self.online = False; self.stats = {}
         self.config = control.load(self.directory); self.applied = dict(self.config)
         self.loading = False; self.seen_state = False; self.connected = set(); self.guest_names = {}; self.guest_signature = None
+        self.guest_meta = {}; self.pending_notified = set()
+        self.avatar_pixbufs = {}; self.avatar_waiting = {}; self.avatar_failed = {}; self.avatar_lock = threading.Lock()
         self.background = '--background' in sys.argv
         self.connect('activate', self.activate_ui)
 
@@ -138,6 +143,11 @@ class App(Gtk.Application):
         kick.connect('activate', lambda _a, ident: self.request({'kick': ident.get_int32()}))
         self.add_action(kick)
         show = Gio.SimpleAction.new('show', None); show.connect('activate', lambda *_a: self.activate()); self.add_action(show)
+        sessions = Gio.SimpleAction.new('show-sessions', None); sessions.connect('activate', lambda *_a: self.show_sessions()); self.add_action(sessions)
+        for name, field in (('approve', 'approve'), ('reject', 'reject'), ('always-allow', 'always_allow')):
+            action = Gio.SimpleAction.new(name, GLib.VariantType.new('s'))
+            action.connect('activate', lambda _a, param, key=field: self.request({key: param.get_string()}))
+            self.add_action(action)
         self.window = Gtk.ApplicationWindow(application=self, title='Open Parsec')
         self.window.set_icon_from_file(str(LOGO)); self.window.set_default_size(1060, 760)
         self.window.connect('delete-event', lambda w, e: (w.hide() or True))
@@ -600,10 +610,124 @@ class App(Gtk.Application):
         self.config = config; self.fill_screens(); self.apply()
         self.tell(_('Profile “{}” applied.').format(self.profile_label(name)))
 
+    # ---------- avatars ----------
+    def avatar_file(self, user_id):
+        try:
+            uid = int(user_id)
+        except (TypeError, ValueError):
+            return None
+        if uid <= 0:
+            return None
+        return Path(GLib.get_user_cache_dir()) / 'openparsec' / 'avatars' / f'{uid}.img'
+
+    def avatar_pixbuf(self, user_id, size):
+        try:
+            uid = int(user_id)
+        except (TypeError, ValueError):
+            return None
+        if uid <= 0:
+            return None
+        key = (uid, size)
+        pixbuf = self.avatar_pixbufs.get(key)
+        if pixbuf is not None:
+            return pixbuf
+        path = self.avatar_file(uid)
+        if path is None or not path.is_file():
+            return None
+        try:
+            pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), size, size, True)
+        except GLib.Error:
+            return None
+        self.avatar_pixbufs[key] = pixbuf
+        return pixbuf
+
+    def ensure_avatar(self, user_id, size, apply):
+        """Hand `apply` a scaled Parsec avatar, downloading it off the UI thread."""
+        try:
+            uid = int(user_id)
+        except (TypeError, ValueError):
+            return
+        if uid <= 0:
+            return
+        pixbuf = self.avatar_pixbuf(uid, size)
+        if pixbuf is not None:
+            apply(pixbuf); return
+        if time.monotonic() - self.avatar_failed.get(uid, 0) < 60:
+            return
+        with self.avatar_lock:
+            waiting = self.avatar_waiting.get(uid)
+            if waiting is not None:
+                waiting.append((size, apply)); return
+            self.avatar_waiting[uid] = [(size, apply)]
+        def fetch():
+            ok = False
+            path = self.avatar_file(uid)
+            try:
+                request = urllib.request.Request(AVATAR_URL.format(uid), headers={'User-Agent': 'OpenParsec/0.2'})
+                with urllib.request.urlopen(request, timeout=10) as response:
+                    if response.status == 200:
+                        data = response.read(AVATAR_MAX_BYTES + 1)
+                        if 0 < len(data) <= AVATAR_MAX_BYTES:
+                            loader = GdkPixbuf.PixbufLoader()
+                            loader.write(data); loader.close()
+                            if loader.get_pixbuf() is not None and path is not None:
+                                path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+                                temporary = path.with_name(f'{path.name}.{os.getpid()}.tmp')
+                                temporary.write_bytes(data)
+                                os.replace(temporary, path)
+                                ok = True
+            except (OSError, ValueError, GLib.Error):
+                pass
+            def finish():
+                with self.avatar_lock:
+                    waiting = self.avatar_waiting.pop(uid, [])
+                if not ok:
+                    self.avatar_failed[uid] = time.monotonic()
+                for wanted, callback in waiting:
+                    pixbuf = self.avatar_pixbuf(uid, wanted) if ok else None
+                    if pixbuf is not None:
+                        try: callback(pixbuf)
+                        except Exception: pass
+                return False
+            GLib.idle_add(finish)
+        threading.Thread(target=fetch, daemon=True).start()
+
+    def avatar_widget(self, user_id, size=48):
+        image = Gtk.Image(); image.set_size_request(size, size)
+        pixbuf = self.avatar_pixbuf(user_id, size)
+        if pixbuf is not None:
+            image.set_from_pixbuf(pixbuf)
+        else:
+            image.set_from_icon_name('avatar-default-symbolic', Gtk.IconSize.DIALOG)
+            image.set_pixel_size(size)
+            self.ensure_avatar(user_id, size, lambda pix: image.set_from_pixbuf(pix))
+        return image
+
+    def set_notification_avatar(self, note, user_id, resend):
+        path = self.avatar_file(user_id)
+        if path is not None and path.is_file():
+            note.set_icon(Gio.FileIcon.new(Gio.File.new_for_path(str(path))))
+            return
+        def loaded(_pixbuf):
+            cached = self.avatar_file(user_id)
+            if cached is not None and cached.is_file():
+                note.set_icon(Gio.FileIcon.new(Gio.File.new_for_path(str(cached))))
+                resend()
+        self.ensure_avatar(user_id, 96, loaded)
+
+    def set_cached_notification_avatar(self, note, user_id):
+        path = self.avatar_file(user_id)
+        if path is not None and path.is_file():
+            note.set_icon(Gio.FileIcon.new(Gio.File.new_for_path(str(path))))
+
     # ---------- sessions ----------
     def sessions_page(self):
         box = self.page(_('Sessions'), 'sessions')
         self.guests = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12); box.pack_start(self.guests, False, False, 0)
+
+    def show_sessions(self):
+        self.activate()
+        if hasattr(self, 'stack'): self.stack.set_visible_child_name('sessions')
 
     def fill_sessions(self, guests, pending=None):
         pending = pending or []
@@ -614,6 +738,7 @@ class App(Gtk.Application):
             card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             card.get_style_context().add_class('card')
             top = Gtk.Box(spacing=12); card.pack_start(top, False, False, 0)
+            top.pack_start(self.avatar_widget(offer.get('user_id'), 52), False, False, 0)
             name = str(offer.get('name') or _('Remote client'))
             texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4); top.pack_start(texts, True, True, 0)
             title = Gtk.Label(label=name, xalign=0); title.get_style_context().add_class('heading'); texts.pack_start(title, False, False, 0)
@@ -628,6 +753,7 @@ class App(Gtk.Application):
             card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             card.get_style_context().add_class('card')
             top = Gtk.Box(spacing=12); card.pack_start(top, False, False, 0)
+            top.pack_start(self.avatar_widget(guest.get('user_id'), 52), False, False, 0)
             name = str(guest.get('name') or _('Remote client'))
             texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4); top.pack_start(texts, True, True, 0)
             title = Gtk.Label(label=name, xalign=0); title.get_style_context().add_class('heading'); texts.pack_start(title, False, False, 0)
@@ -656,20 +782,56 @@ class App(Gtk.Application):
             self.guests.pack_start(card, False, False, 0)
         self.guests.show_all()
 
+    def notify_pending(self, pending):
+        current = {offer.get('attempt'): offer for offer in pending if offer.get('attempt')}
+        for attempt in self.pending_notified - set(current):
+            self.withdraw_notification(f'pending-{attempt}')
+        for attempt, offer in current.items():
+            if attempt in self.pending_notified: continue
+            self.pending_notified.add(attempt)
+            self.show_pending_notification(offer)
+        self.pending_notified &= set(current)
+
+    def show_pending_notification(self, offer):
+        attempt = offer.get('attempt')
+        name = str(offer.get('name') or _('Remote client'))
+        note = Gio.Notification.new(_('Connection request'))
+        note.set_body(_('{} wants to connect to this PC').format(name))
+        note.set_priority(Gio.NotificationPriority.HIGH)
+        note.set_default_action('app.show-sessions')
+        note.add_button_with_target(_('Reject'), 'app.reject', GLib.Variant('s', attempt))
+        note.add_button_with_target(_('Approve'), 'app.approve', GLib.Variant('s', attempt))
+        note.add_button_with_target(_('Always allow'), 'app.always-allow', GLib.Variant('s', attempt))
+        notice = f'pending-{attempt}'
+        def resend():
+            if attempt in self.pending_notified:
+                self.send_notification(notice, note)
+        self.set_notification_avatar(note, offer.get('user_id'), resend)
+        self.send_notification(notice, note)
+
     def notify_guests(self, guests):
-        now = {g.get('id'): str(g.get('name') or _('Remote client')) for g in guests if g.get('connected')}
-        for ident, name in now.items():
+        now = {g.get('id'): (str(g.get('name') or _('Remote client')), bool(g.get('owner')), g.get('user_id'))
+               for g in guests if g.get('connected')}
+        for ident, (name, owner, user_id) in now.items():
             if ident not in self.connected:
                 note = Gio.Notification.new(_('Parsec client connected'))
-                note.set_body(name + (_(' (owner)') if any(g.get('owner') for g in guests if g.get('id') == ident) else ''))
+                note.set_body(name + (_(' (owner)') if owner else ''))
                 note.set_default_action('app.show')
                 if isinstance(ident, int): note.add_button_with_target(_('Disconnect'), 'app.kick', GLib.Variant('i', ident))
-                self.send_notification(f'guest-{ident}', note)
+                notice = f'guest-{ident}'
+                def resend(i=ident, n=notice, message=note):
+                    if i in self.connected: self.send_notification(n, message)
+                self.set_notification_avatar(note, user_id, resend)
+                self.send_notification(notice, note)
         for ident in self.connected - set(now):
             self.withdraw_notification(f'guest-{ident}')
+            previous = self.guest_meta.get(ident) or {}
             note = Gio.Notification.new(_('Parsec client disconnected')); note.set_body(self.guest_names.get(ident, _('Remote client')))
+            self.set_cached_notification_avatar(note, previous.get('user_id'))
             self.send_notification(f'left-{ident}', note)
-        self.connected = set(now); self.guest_names.update(now)
+        self.connected = set(now)
+        self.guest_names.update({ident: details[0] for ident, details in now.items()})
+        self.guest_meta.update({ident: {'name': details[0], 'owner': details[1], 'user_id': details[2]} for ident, details in now.items()})
 
     # ---------- log ----------
     def journal_page(self):
@@ -783,9 +945,17 @@ class App(Gtk.Application):
             elif w and h and feed.get('fps') and feed.get('codec'): result = f"{w} × {h}  ·  {feed['fps']} FPS  ·  {feed['codec'].upper()}"
             else: result = _('Connecting…')
             labels['live'].set_text(result)
-        self.fill_sessions(guests, state.get('pending') or [])
-        if online and self.seen_state: self.notify_guests(guests)
-        elif online: self.connected = {g.get('id') for g in guests if g.get('connected')}; self.seen_state = True
+        pending = state.get('pending') or []
+        self.fill_sessions(guests, pending)
+        self.notify_pending(pending if online else [])
+        if online and self.seen_state:
+            self.notify_guests(guests)
+        elif online:
+            current = [g for g in guests if g.get('connected')]
+            self.connected = {g.get('id') for g in current}
+            self.guest_names = {g.get('id'): str(g.get('name') or _('Remote client')) for g in current}
+            self.guest_meta = {g.get('id'): g for g in current}
+            self.seen_state = True
         self.tray_status.set_label(text + (_('  ·  dual screen') if second and owner else ''))
         self.tray_service.set_label(_('Stop the service') if online else _('Start the service'))
         self.lib.app_indicator_set_icon_full(self.indicator, os.fsencode(LOGO), text.encode())
