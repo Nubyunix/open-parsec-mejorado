@@ -9,16 +9,27 @@ import glob, json, math, os, pwd, re, shlex, stat, subprocess, sys, tempfile, ti
 
 UNIT = "open-parsecd.service"
 TARGET = "/etc/openparsec/settings.env"
-SECOND_OUTPUT = "HDMI-A-1"
+SECOND_OUTPUT = "HDMI-A-2"
 LIMIT = 64 * 1024
 EDID_DIR = "/etc/openparsec"
-CONNECTORS = ("DP-1", "HDMI-A-1")
+CONNECTORS = ("DP-1", "HDMI-A-1", "HDMI-A-2")
 MODE = re.compile(r"(\d{3,4})x(\d{3,4})@(\d{2,3})")
 
 # ---- custom modes (same code as setup/edid_modes.py) ----
 
 MAX_CLOCK_KHZ = 650_000   # a DTD stores at most 655.35 MHz
 MAX_MODES = 6             # detailed timings in one added CTA block
+LOCKDOWN = "/sys/kernel/security/lockdown"
+
+
+def lockdown():
+    """Selected kernel lockdown mode, if any (it blocks debugfs EDID writes)."""
+    try:
+        with open(LOCKDOWN) as stream:
+            text = stream.read()
+    except OSError:
+        return ""
+    return next((state for state in ("integrity", "confidentiality") if f"[{state}]" in text), "")
 
 
 def cvt_rb(width, height, refresh):
@@ -113,7 +124,7 @@ def read_settings(uid):
 def checked(data, uid):
     default = {"name": "Open Parsec", "codec": "h264", "encoder": "auto", "fps": 60, "fps2": 60,
                "bitrate": 15, "bitrate2": 15, "output": "", "allow_guests": False,
-               "owner_uid": uid, "dual": True, "codec2": "h264"}
+               "approve_guests": False, "owner_uid": uid, "dual": True, "codec2": "h264"}
     if not isinstance(data, dict) or set(data) - set(default):
         fail("unknown fields")
     config = default | data
@@ -127,7 +138,7 @@ def checked(data, uid):
         fail("owner differs from caller")
     if config["codec"] not in ("h264", "hevc") or config["codec2"] not in ("h264", "hevc") or config["encoder"] not in ("nvenc", "vaapi", "auto"):
         fail("invalid codec or encoder")
-    if type(config["allow_guests"]) is not bool or type(config["dual"]) is not bool:
+    if type(config["allow_guests"]) is not bool or type(config["approve_guests"]) is not bool or type(config["dual"]) is not bool:
         fail("boolean expected")
     if not isinstance(config["name"], str) or not re.fullmatch(r"[A-Za-z0-9À-ÿ _.-]{1,60}", config["name"]):
         fail("invalid name")
@@ -146,11 +157,14 @@ def environment(config):
         args += ["--output", config["output"]]
     if config["allow_guests"]:
         args += ["--allow-guests"]
+    if config["approve_guests"]:
+        args += ["--approve-guests"]
     uid = config["owner_uid"]
     return ("# Open Parsec — written by /usr/local/libexec/openparsec-apply\n"
             "KESSEL_WS_SERVER=wss://kessel-ws.parsec.app\n"
             f"OPEN_PARSEC_OWNER_UID={uid}\n"
             f"OPEN_PARSEC_DEFAULT_OUTPUT={config['output']}\n"
+            f"OPEN_PARSEC_APPROVE_GUESTS={'1' if config['approve_guests'] else '0'}\n"
             "OPEN_PARSEC_VISIBLE_CURSOR=1\n"
             f"LOWLAT_SECOND_OUTPUT={SECOND_OUTPUT if config['dual'] else ''}\n"
             f"LOWLAT_SECOND_FPS={config['fps2']}\n"
@@ -223,6 +237,9 @@ def hotplug(sysfs, debug):
 
 
 def custom_modes(name, specs):
+    state = lockdown()
+    if state:
+        fail(f"kernel lockdown ({state}) blocks EDID overrides (Secure Boot)")
     if name not in CONNECTORS:
         fail("screen not allowed: " + name)
     modes = []
@@ -237,11 +254,17 @@ def custom_modes(name, specs):
         edid = with_modes(base, modes)
     except ValueError as error:
         fail(str(error))
-    with open(debug + "/edid_override", "wb") as stream:
-        if modes or overridden:
-            stream.write(edid)
-        else:
-            stream.write(b"reset")
+    try:
+        with open(debug + "/edid_override", "wb") as stream:
+            if modes or overridden:
+                stream.write(edid)
+            else:
+                stream.write(b"reset")
+    except PermissionError:
+        state = lockdown()
+        if state:
+            fail(f"kernel lockdown ({state}) blocks EDID overrides (Secure Boot)")
+        raise
     hotplug(sysfs, debug)
     time.sleep(1)
     print(open(sysfs + "/modes").read().strip())

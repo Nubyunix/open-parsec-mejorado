@@ -186,9 +186,9 @@ pub struct OfferRelay {
     pub is_owner: bool,
     /// What the peer may drive.
     ///
-    /// **Read here and never from the peer**, which is the whole reason it
-    /// arrives relayed rather than in the offer's own data
-    /// ([04 §3](../../../docs/04-signaling.md)).
+    /// **Recorded here, but not read: this host grants what its admission
+    /// policy allows, and the relayed flags are a property of the service,
+    /// not of this host ([04 §3](../../../docs/04-signaling.md)).
     #[serde(default)]
     pub permissions: Permissions,
     /// Who the peer is, as the service names them.

@@ -1117,6 +1117,13 @@ pub struct Config {
     /// costs an order of magnitude more of the uplink.
     pub allow_raw_audio: bool,
     pub codec: Codec,
+    /// Whether a seated guest's declaration may raise the stream to HEVC.
+    ///
+    /// **A ceiling on the configured codec, not a negotiation of it.** The
+    /// daemon's explicit `--codec h264` sets this false, so a guest that
+    /// advertises HEVC still receives H.264; without that the consensus below
+    /// followed the guest and replaced the operator's choice mid-session.
+    pub allow_hevc: bool,
     /// Whether the stream codes ten bits a sample.
     ///
     /// **Settled by what the seated guests declare, not configured.** One
@@ -2424,6 +2431,21 @@ fn colour_of(config: &Config) -> lowlat_capture::convert::Depth {
         lowlat_capture::convert::Depth::Ten
     } else {
         lowlat_capture::convert::Depth::Eight
+    }
+}
+
+/// The codec the seated guests' declaration asks for, bounded by what the
+/// operator configured.
+///
+/// **A ceiling, not a negotiation.** An explicit H.264 choice (`--codec
+/// h264`, which is what this host's daemon passes) stays H.264 even when a
+/// seated guest advertises HEVC; without that bound the consensus followed
+/// the guest and replaced the operator's codec mid-session.
+fn wanted_codec(asked: u32, allow_hevc: bool) -> Codec {
+    if allow_hevc && asked & lowlat_core::init::FLAG_HEVC != 0 {
+        Codec::H265
+    } else {
+        Codec::H264
     }
 }
 
@@ -3781,11 +3803,7 @@ fn encode_loop<E: Encoder + FromDevice>(
         // stream spends itself rebuilding. Cleared when the output moves,
         // because the refusal belonged to a device rather than to the guests.
         let asked = consensus(shared, active) & !shared.refused.load(Ordering::Relaxed);
-        let wanted = if asked & lowlat_core::init::FLAG_HEVC != 0 {
-            Codec::H265
-        } else {
-            Codec::H264
-        };
+        let wanted = wanted_codec(asked, config.allow_hevc);
         // **Granted only where the codec can carry it.** The depth is refused
         // rather than silently dropped on H.264, because a peer builds one
         // decoder from what it declared and does not switch on what arrives.
@@ -3795,7 +3813,9 @@ fn encode_loop<E: Encoder + FromDevice>(
         // encoder this host could select has to be able to code it, asked once
         // and remembered, and the refusal names the gate.
         let mut wanted_chroma = false;
-        if asked & lowlat_core::init::FLAG_COLOR444 != 0 {
+        if asked & lowlat_core::init::FLAG_COLOR444 != 0
+            && not_emitted(wanted) & lowlat_core::init::FLAG_COLOR444 == 0
+        {
             let gate = full_chroma_census.get_or_insert_with(|| chroma_census(&config));
             match gate {
                 Ok(()) => wanted_chroma = true,
@@ -4947,6 +4967,7 @@ mod tests {
             cg_level: 1,
             full_fps: false,
             codec: Codec::H264,
+            allow_hevc: true,
             backend: Some(Backend::Open),
             configured_mbps: 10.0,
             min_mbps: 1.0,
@@ -5084,6 +5105,7 @@ mod tests {
                 height: 240,
                 fps: 240,
                 codec: Codec::H264,
+                allow_hevc: true,
                 quality: lowlat_encode::Quality::default(),
                 backend: Some(Backend::Open),
                 configured_mbps: 10.0,
@@ -5273,6 +5295,7 @@ mod tests {
             height: 240,
             fps: 240,
             codec,
+            allow_hevc: true,
             backend: Some(Backend::Open),
             configured_mbps: 10.0,
             min_mbps: 1.0,
@@ -6386,6 +6409,27 @@ mod tests {
         }
     }
 
+    /// **The configured codec is a ceiling; the guest's HEVC declaration
+    /// only raises it when the configuration allows that.**
+    #[test]
+    fn the_configured_codec_is_a_ceiling() {
+        let hevc = lowlat_core::init::FLAG_BASE | lowlat_core::init::FLAG_HEVC;
+        assert_eq!(
+            wanted_codec(hevc, false),
+            Codec::H264,
+            "an explicit H.264 choice was overridden by a HEVC declaration"
+        );
+        assert_eq!(
+            wanted_codec(hevc, true),
+            Codec::H265,
+            "without the bound the HEVC declaration still raises the codec"
+        );
+        assert_eq!(
+            wanted_codec(lowlat_core::init::FLAG_BASE, false),
+            Codec::H264
+        );
+    }
+
     /// **Ten bits and full chroma are refused on one codec and granted on the
     /// other**, and that is the hardware rather than a policy: no encoder on
     /// any of the three interfaces offers a first-codec profile above eight
@@ -7006,6 +7050,7 @@ mod tests {
             cg_level: 1,
             full_fps: false,
             codec: Codec::H264,
+            allow_hevc: true,
             backend: Some(Backend::Open),
             configured_mbps: 10.0,
             min_mbps: 1.0,
@@ -7108,6 +7153,7 @@ mod tests {
             cg_level: 1,
             full_fps,
             codec,
+            allow_hevc: true,
             // The third encoder is only ever chosen over an unnamed backend
             // on a real output, so a dump of its stream leaves the backend
             // unnamed and lets the preference decide.
@@ -7284,6 +7330,7 @@ mod tests {
             height: 1080,
             fps: 60,
             codec: Codec::H264,
+            allow_hevc: true,
             quality: lowlat_encode::Quality::default(),
             backend: Some(Backend::Open),
             configured_mbps: 10.0,
@@ -7314,6 +7361,7 @@ mod tests {
             height: 1080,
             fps,
             codec: Codec::H264,
+            allow_hevc: true,
             backend: Some(Backend::Open),
             configured_mbps: 10.0,
             min_mbps: 1.0,
@@ -7465,6 +7513,7 @@ mod tests {
                 cg_level: 1,
                 full_fps: false,
                 codec: Codec::H264,
+                allow_hevc: true,
                 backend: Some(Backend::Vendor),
                 configured_mbps: 10.0,
                 min_mbps: 1.0,

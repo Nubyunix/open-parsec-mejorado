@@ -13,9 +13,9 @@ LOGO = Path(__file__).with_name('assets') / 'openparsec.png'
 HELPER = '/usr/local/libexec/openparsec-apply'
 
 UNIT = 'open-parsecd.service'
-# Config keys of each screen: FPS, bitrate, codec, Mutter connector, DRM connector, role.
-SCREENS = (('fps', 'bitrate', 'codec', 'DP-1', 'DP-1', 'Main screen'),
-           ('fps2', 'bitrate2', 'codec2', 'HDMI-1', 'HDMI-A-1', 'Second screen'))
+# Config keys of each screen: FPS, bitrate, codec, display connector, DRM connector, role.
+SCREENS = (('fps', 'bitrate', 'codec', 'HDMI-A-1', 'HDMI-A-1', 'Main screen'),
+           ('fps2', 'bitrate2', 'codec2', 'HDMI-A-2', 'HDMI-A-2', 'Second screen'))
 PROFILE_KEYS = ('fps', 'fps2', 'bitrate', 'bitrate2', 'codec', 'codec2', 'dual')
 BUILTIN = {
     'Gaming': {'fps': 0, 'fps2': 0, 'bitrate': 50, 'bitrate2': 15, 'codec': 'h264', 'codec2': 'h264', 'dual': True},
@@ -40,6 +40,7 @@ button { background: #30303a; color: #e6d4ff; border: none; box-shadow: none; pa
 button:hover { background: #3b3b47; }
 button.primary { background: #a040ff; color: #ffffff; }
 button.danger { color: #ff8a8a; }
+button:disabled { opacity: 0.45; }
 textview, textview text { background: #111114; color: #d6d6dc; font-family: monospace; font-size: 11px; }
 infobar revealer > box { background: #3a2a55; color: #ffffff; }
 '''
@@ -74,6 +75,15 @@ def mode_text(mode):
 
 def last_line(output):
     return output.strip().splitlines()[-1] if output.strip() else '?'
+
+
+def kernel_lockdown():
+    """True while kernel lockdown (e.g. Secure Boot) forbids changing the EDID."""
+    try:
+        state = Path('/sys/kernel/security/lockdown').read_text()
+    except OSError:
+        return False
+    return '[integrity]' in state or '[confidentiality]' in state
 
 
 class Stats:
@@ -410,6 +420,9 @@ class App(Gtk.Application):
         card.pack_start(box, False, False, 4)
         title = Gtk.Label(label=_('Custom resolutions'), xalign=0); title.get_style_context().add_class('heading'); box.pack_start(title, False, False, 0)
         self.text(box, _('Added to the screen’s EDID (reduced blanking timings). They disappear when the PC restarts; one click brings them back. A screen may refuse a mode: you have 15 s to confirm.'), 'dim')
+        locked = kernel_lockdown()
+        if locked:
+            self.text(box, _('Blocked by kernel lockdown: this PC boots with Secure Boot, which forbids changing the screen EDID. Custom resolutions require removing the lockdown boot option and disabling Secure Boot.'), 'warn')
         if not saved:
             self.text(box, _('None yet.'), 'dim')
         missing = False
@@ -421,10 +434,12 @@ class App(Gtk.Application):
                 state = Gtk.Label(label=_('Not active since the last restart')); state.get_style_context().add_class('warn')
                 line.pack_start(state, False, False, 0)
             remove = Gtk.Button(label=_('Remove')); remove.get_style_context().add_class('danger')
+            remove.set_sensitive(not locked)
             remove.connect('clicked', lambda _b, s=spec: self.remove_custom(connector, drm, s))
             line.pack_end(remove, False, False, 0)
         if missing:
-            self.button(box, _('Restore my custom resolutions'), lambda: self.push_custom(connector, drm, saved, None), 'primary').set_halign(Gtk.Align.START)
+            restore = self.button(box, _('Restore my custom resolutions'), lambda: self.push_custom(connector, drm, saved, None), 'primary')
+            restore.set_halign(Gtk.Align.START); restore.set_sensitive(not locked)
         add = Gtk.Box(spacing=8); box.pack_start(add, False, False, 0)
         current = monitor['current'] if monitor and monitor['current'] else {'width': 1920, 'height': 1080, 'refresh': 60}
         spins = []
@@ -432,7 +447,8 @@ class App(Gtk.Application):
                                         (_('Hz'), 24, 240, round(current['refresh']))):
             add.pack_start(Gtk.Label(label=label), False, False, 0)
             spin = Gtk.SpinButton.new_with_range(low, high, 1); spin.set_value(value); add.pack_start(spin, True, True, 0); spins.append(spin)
-        self.button(add, _('Add and try'), lambda: self.add_custom(connector, drm, *(s.get_value_as_int() for s in spins)), 'primary')
+        add_button = self.button(add, _('Add and try'), lambda: self.add_custom(connector, drm, *(s.get_value_as_int() for s in spins)), 'primary')
+        add_button.set_sensitive(not locked)
 
     def add_custom(self, connector, drm, width, height, hz):
         spec = f'{width - width % 8}x{height}@{hz}'
@@ -452,7 +468,12 @@ class App(Gtk.Application):
         self.tell(_('Updating the screen’s modes…'))
         def done(code, output):
             if code != 0:
-                self.tell(_('The screen refused: {}').format(last_line(output))); return
+                raw = last_line(output)
+                if 'kernel lockdown' in raw:
+                    self.tell(_('Kernel lockdown (Secure Boot) blocks custom resolutions.'))
+                else:
+                    self.tell(_('The screen refused: {}').format(raw))
+                return
             data = self.custom_modes(); data[connector] = saved; self.save_custom_modes(data)
             GLib.timeout_add(2000, lambda: self.after_custom(connector, trying) or False)
         background(['pkexec', HELPER, 'modes', drm, *saved], done, 30)
@@ -584,19 +605,54 @@ class App(Gtk.Application):
         box = self.page(_('Sessions'), 'sessions')
         self.guests = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12); box.pack_start(self.guests, False, False, 0)
 
-    def fill_sessions(self, guests):
-        signature = json.dumps(guests, sort_keys=True)
+    def fill_sessions(self, guests, pending=None):
+        pending = pending or []
+        signature = json.dumps({'guests': guests, 'pending': pending}, sort_keys=True)
         if signature == self.guest_signature: return
         self.guest_signature = signature; self.clear(self.guests)
-        if not guests: self.text(self.guests, _('No client connected.'), 'dim').set_halign(Gtk.Align.CENTER)
+        for offer in pending:
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            card.get_style_context().add_class('card')
+            top = Gtk.Box(spacing=12); card.pack_start(top, False, False, 0)
+            name = str(offer.get('name') or _('Remote client'))
+            texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4); top.pack_start(texts, True, True, 0)
+            title = Gtk.Label(label=name, xalign=0); title.get_style_context().add_class('heading'); texts.pack_start(title, False, False, 0)
+            self.text(texts, _('Wants to connect to this PC'), 'warn')
+            actions = Gtk.Box(spacing=8); top.pack_start(actions, False, False, 0)
+            self.button(actions, _('Reject'), lambda a=offer.get('attempt'): self.request({'reject': a}), 'danger')
+            self.button(actions, _('Approve'), lambda a=offer.get('attempt'): self.request({'approve': a}), 'primary')
+            self.button(actions, _('Always allow'), lambda a=offer.get('attempt'): self.request({'always_allow': a}))
+            self.guests.pack_start(card, False, False, 0)
+        if not guests and not pending: self.text(self.guests, _('No client connected.'), 'dim').set_halign(Gtk.Align.CENTER)
         for guest in guests:
-            card = Gtk.Box(spacing=12); card.get_style_context().add_class('card')
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            card.get_style_context().add_class('card')
+            top = Gtk.Box(spacing=12); card.pack_start(top, False, False, 0)
             name = str(guest.get('name') or _('Remote client'))
-            texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4); card.pack_start(texts, True, True, 0)
+            texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4); top.pack_start(texts, True, True, 0)
             title = Gtk.Label(label=name, xalign=0); title.get_style_context().add_class('heading'); texts.pack_start(title, False, False, 0)
             self.text(texts, (_('Owner') if guest.get('owner') else _('Guest')) + '   ·   ' + (_('connected') if guest.get('connected') else _('connecting…')),
                       'ok' if guest.get('connected') else 'warn')
-            self.button(card, _('Disconnect'), lambda ident=guest.get('id'): self.request({'kick': ident}), 'danger').set_valign(Gtk.Align.CENTER)
+            self.button(top, _('Disconnect'), lambda ident=guest.get('id'): self.request({'kick': ident}), 'danger').set_valign(Gtk.Align.CENTER)
+
+            perms = guest.get('perms') or {}
+            toggles = Gtk.Box(spacing=14); card.pack_start(toggles, False, False, 0)
+            self.text(toggles, _('Permissions:'), 'dim')
+            buttons = {}
+            for key, label in (('keyboard', _('Keyboard')), ('mouse', _('Mouse')), ('gamepad', _('Gamepad'))):
+                btn = Gtk.CheckButton(label=label, active=bool(perms.get(key, True)))
+                buttons[key] = btn
+                toggles.pack_start(btn, False, False, 0)
+            def send_perms(_btn, ident=guest.get('id'), controls=buttons):
+                self.request({'perms': {
+                    'id': ident,
+                    'keyboard': controls['keyboard'].get_active(),
+                    'mouse': controls['mouse'].get_active(),
+                    'gamepad': controls['gamepad'].get_active(),
+                }})
+            for btn in buttons.values():
+                btn.connect('toggled', send_perms)
+
             self.guests.pack_start(card, False, False, 0)
         self.guests.show_all()
 
@@ -667,6 +723,9 @@ class App(Gtk.Application):
         guests = Gtk.Switch(active=self.config['allow_guests'], halign=Gtk.Align.START)
         guests.connect('notify::active', lambda s, _p: self.change('allow_guests', s.get_active()))
         self.row(grid, 1, _('Allow Parsec guests'), guests)
+        approve = Gtk.Switch(active=self.config.get('approve_guests', False), halign=Gtk.Align.START)
+        approve.connect('notify::active', lambda s, _p: self.change('approve_guests', s.get_active()))
+        self.row(grid, 2, _('Approve guests before they connect'), approve)
 
         clip = self.card(self.settings_box, _('Clipboard'), _('Text only, owner only. Takes effect immediately, no restart.'))
         switch = Gtk.Switch(active=self.state.get('clipboard_ready', False) or self.clipboard_enabled(), halign=Gtk.Align.START)
@@ -724,7 +783,7 @@ class App(Gtk.Application):
             elif w and h and feed.get('fps') and feed.get('codec'): result = f"{w} × {h}  ·  {feed['fps']} FPS  ·  {feed['codec'].upper()}"
             else: result = _('Connecting…')
             labels['live'].set_text(result)
-        self.fill_sessions(guests)
+        self.fill_sessions(guests, state.get('pending') or [])
         if online and self.seen_state: self.notify_guests(guests)
         elif online: self.connected = {g.get('id') for g in guests if g.get('connected')}; self.seen_state = True
         self.tray_status.set_label(text + (_('  ·  dual screen') if second and owner else ''))

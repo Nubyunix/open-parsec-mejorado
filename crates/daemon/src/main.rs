@@ -764,11 +764,55 @@ const LAYOUT_TICK_MS: u64 = 1_000;
 /// What signaling said about a peer when it was introduced: where to answer,
 /// and who it is.
 #[derive(Debug, Clone)]
-struct Introduced {
+pub(crate) struct Introduced {
     /// The address an answer or a candidate goes to.
-    from: String,
+    pub(crate) from: String,
     /// The account's name, or empty for a peer the service did not name.
-    name: String,
+    pub(crate) name: String,
+}
+
+/// A guest offer waiting for the host person's decision.
+#[derive(Debug, Clone)]
+pub(crate) struct PendingOffer {
+    pub(crate) attempt_id: String,
+    pub(crate) from: String,
+    pub(crate) name: String,
+    pub(crate) user_id: u64,
+    pub(crate) is_owner: bool,
+    pub(crate) transport: Transport,
+    pub(crate) ufrag: String,
+    pub(crate) pwd: String,
+    pub(crate) aes256: Option<String>,
+    pub(crate) fingerprint: Option<String>,
+}
+
+fn allowed_users_path() -> std::path::PathBuf {
+    std::path::PathBuf::from(
+        std::env::var("OPEN_PARSEC_ALLOWED_USERS")
+            .unwrap_or_else(|_| "/etc/openparsec/allowed_users.json".into()),
+    )
+}
+
+fn load_allowed_users() -> std::collections::BTreeSet<u64> {
+    let path = allowed_users_path();
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return Default::default();
+    };
+    serde_json::from_str::<Vec<u64>>(&text)
+        .unwrap_or_default()
+        .into_iter()
+        .collect()
+}
+
+fn save_allowed_users(users: &std::collections::BTreeSet<u64>) {
+    let path = allowed_users_path();
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let list: Vec<u64> = users.iter().copied().collect();
+    if let Ok(text) = serde_json::to_string_pretty(&list) {
+        let _ = std::fs::write(path, text + "\n");
+    }
 }
 
 /// Where the clipboard thread writes, when there is a service to write to.
@@ -1042,13 +1086,18 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     // **One-based, because zero means unspecified rather than upright.** The
     // coded picture stays landscape whatever this says; a quarter turn changes
     // what the peer presents and what it maps pointer coordinates against.
-    // **One encode serves every guest**, so the codec is chosen here and not
-    // negotiated per guest. A peer that cannot decode it has to be refused
-    // rather than accommodated, which is the phase 6 refusal path.
-    let codec = match flag("--codec").as_deref() {
+    // **One encode serves every guest**, so the codec starts here and is
+    // only raised to HEVC by a seated guest's declaration, unless this
+    // host pinned H.264 (see `allow_hevc` below).
+    let codec_flag = flag("--codec");
+    let codec = match codec_flag.as_deref() {
         Some("hevc" | "h265") => lowlat::stream::Codec::H265,
         _ => lowlat::stream::Codec::H264,
     };
+    // **An explicit H.264 choice is a ceiling, not a suggestion.** The
+    // stream's consensus otherwise switches to HEVC whenever a guest
+    // advertises it, overriding the operator's codec mid-session.
+    let allow_hevc = matches!(codec_flag.as_deref(), None | Some("hevc" | "h265"));
     // **Absent means follow the display**, which is the right answer on a
     // machine with more than one card: the encoder has to be on the device the
     // display is on, and which device that is can change while this runs.
@@ -1159,6 +1208,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             accept_microphone: flag_set("--accept-microphone"),
             audio: Some(audio_config()),
             codec,
+            allow_hevc,
             backend,
             cg_level,
             full_fps: flag_set("--full-fps"),
@@ -1206,7 +1256,13 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         // the two directions ships whatever the person at this machine copied,
         // and a typo must not open it.
         guest_clipboard: app::Clipboard::named(flag("--clipboard").as_deref()),
-        output: flag("--output").unwrap_or_default(),
+        output: flag("--output")
+            .or_else(|| {
+                std::env::var("OPEN_PARSEC_DEFAULT_OUTPUT")
+                    .ok()
+                    .filter(|s| !s.is_empty())
+            })
+            .unwrap_or_default(),
         // The ceiling is configured in whole megabits; a client reads it as
         // an integer and there is nothing below one to report.
         #[allow(
@@ -1222,9 +1278,13 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         // this is the permission rather than the behaviour; promising to spend
         // the bitrate forever is not a default worth having.
         full_fps: flag_set("--full-fps"),
+        approve_guests: flag_set("--approve-guests")
+            || std::env::var("OPEN_PARSEC_APPROVE_GUESTS").ok().as_deref() == Some("1"),
     };
     let mut peers: std::collections::HashMap<String, Introduced> = std::collections::HashMap::new();
     let mut established: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut pending: std::collections::HashMap<String, PendingOffer> = std::collections::HashMap::new();
+    let mut allowed_users = load_allowed_users();
     let mut backoff = Backoff::new();
 
     loop {
@@ -1241,6 +1301,8 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                     &mut seam,
                     &mut peers,
                     &mut established,
+                    &mut pending,
+                    &mut allowed_users,
                     &name,
                     max_guests,
                     admission_policy,
@@ -1294,6 +1356,8 @@ async fn session_loop(
     seam: &mut Admission,
     peers: &mut std::collections::HashMap<String, Introduced>,
     established: &mut std::collections::HashSet<String>,
+    pending: &mut std::collections::HashMap<String, PendingOffer>,
+    allowed_users: &mut std::collections::BTreeSet<u64>,
     name: &str,
     capacity: u32,
     admission_policy: policy::AdmissionPolicy,
@@ -1354,35 +1418,55 @@ async fn session_loop(
                             },
                         );
 
-                        // Admission is the application's decision, and this
-                        // application's policy is capacity alone.
+                        // Admission is the application's decision.
                         // **Silence is not a refusal.** A declined answer is a
                         // wire event the peer acts on at once; no answer at all
                         // leaves it connecting indefinitely, because nothing in
                         // the protocol reports a host that never replied. Every
                         // offer gets an answer, including the ones we turn down.
+                        let transport = if offer.data.wants_web() {
+                            Transport::Web
+                        } else {
+                            Transport::Bud
+                        };
                         let refusal = if !admission_policy.allows(offer.is_owner) {
                             Some("Open Parsec: owner-only admission policy".to_string())
+                        } else if !offer.is_owner
+                            && settings.approve_guests
+                            && !allowed_users.contains(&offer.user.id)
+                        {
+                            pending.insert(
+                                offer.attempt_id.clone(),
+                                PendingOffer {
+                                    attempt_id: offer.attempt_id.clone(),
+                                    from: offer.from.clone(),
+                                    name: offer.user.name.clone(),
+                                    user_id: offer.user.id,
+                                    is_owner: offer.is_owner,
+                                    transport,
+                                    ufrag: offer.data.creds.ice_ufrag.clone(),
+                                    pwd: offer.data.creds.ice_pwd.clone(),
+                                    aes256: offer.data.creds.aes256.clone(),
+                                    fingerprint: offer.data.creds.fingerprint.clone(),
+                                },
+                            );
+                            lowlat_common::log_info!(
+                                "lowlatd: offer {} from {} ({}) waiting for approval",
+                                offer.attempt_id, offer.from, offer.user.name
+                            );
+                            app::announce_pending(seam, &peers, &established, &pending);
+                            continue;
                         } else {
                             if occupancy(seam) == 0 && !settings.output.is_empty() {
                                 seam.select_output(Some(settings.output.clone()));
                             }
-                            let transport = if offer.data.wants_web() {
-                                Transport::Web
-                            } else {
-                                Transport::Bud
-                            };
                             seam.new_attempt(&offer.attempt_id, Peer {
-                                ufrag: offer.data.creds.ice_ufrag,
-                                pwd: offer.data.creds.ice_pwd,
-                                aes256: offer.data.creds.aes256,
+                                ufrag: offer.data.creds.ice_ufrag.clone(),
+                                pwd: offer.data.creds.ice_pwd.clone(),
+                                aes256: offer.data.creds.aes256.clone(),
                                 transport,
-                                fingerprint: offer.data.creds.fingerprint,
-                                permissions: lowlat::inject::Permissions {
-                                    keyboard: offer.permissions.keyboard,
-                                    pointer: offer.permissions.mouse,
-                                    gamepad: offer.permissions.gamepad,
-                                },
+                                fingerprint: offer.data.creds.fingerprint.clone(),
+                                permissions: policy::guest_permissions(),
                                 owner: offer.is_owner,
                             })
                             .err()
@@ -1557,6 +1641,155 @@ async fn session_loop(
                 if channel::clipboard_sender(who) && !text.is_empty() && text.len() <= 524288 {
                     app::clipboard_to_guests(seam, settings, text.as_bytes());
                 }
+            } else if let Some(attempt_id) = channel::is_always_allow(&asked) {
+                if let Some(offer) = pending.remove(&attempt_id) {
+                    if offer.user_id != 0 {
+                        allowed_users.insert(offer.user_id);
+                        save_allowed_users(&allowed_users);
+                    }
+                    lowlat_common::log_info!(
+                        "lowlatd: tray pid={} uid={} always-allowed {} ({})",
+                        who.pid, who.uid, offer.attempt_id, offer.name
+                    );
+                    if occupancy(seam) == 0 && !settings.output.is_empty() {
+                        seam.select_output(Some(settings.output.clone()));
+                    }
+                    let refusal = seam
+                        .new_attempt(
+                            &offer.attempt_id,
+                            Peer {
+                                ufrag: offer.ufrag.clone(),
+                                pwd: offer.pwd.clone(),
+                                aes256: offer.aes256.clone(),
+                                transport: offer.transport,
+                                fingerprint: offer.fingerprint.clone(),
+                                permissions: policy::guest_permissions(),
+                                owner: offer.is_owner,
+                            },
+                        )
+                        .err()
+                        .map(|error| error.to_string());
+                    if let Some(why) = refusal {
+                        lowlat_common::log_info!("lowlatd: declining {}: {why}", offer.attempt_id);
+                        let empty = no_credentials();
+                        client.send(
+                            "answer",
+                            &Answer {
+                                approved: false,
+                                attempt_id: &offer.attempt_id,
+                                data: AnswerData {
+                                    base: HostDataBase::default(),
+                                    creds: &empty,
+                                },
+                                to: &offer.from,
+                            },
+                        )?;
+                        seam.end_connection(&offer.attempt_id);
+                        peers.remove(&offer.attempt_id);
+                    } else {
+                        let host = seam.begin_p2p(&offer.attempt_id, 0)?;
+                        let creds = Credentials {
+                            aes256: (!host.aes256.is_empty()).then_some(host.aes256),
+                            fingerprint: host.fingerprint,
+                            ice_ufrag: host.ufrag,
+                            ice_pwd: host.pwd,
+                        };
+                        client.send(
+                            "answer",
+                            &Answer {
+                                approved: true,
+                                attempt_id: &offer.attempt_id,
+                                data: AnswerData { base: HostDataBase::default(), creds: &creds },
+                                to: &offer.from,
+                            },
+                        )?;
+                        lowlat_common::log_info!("lowlatd: answered, guest bound to port {}", host.port);
+                        app::announce_guests(seam);
+                    }
+                }
+            } else if let Some(attempt_id) = channel::is_approve(&asked) {
+                if let Some(offer) = pending.remove(&attempt_id) {
+                    lowlat_common::log_info!(
+                        "lowlatd: tray pid={} uid={} approved {} ({})",
+                        who.pid, who.uid, offer.attempt_id, offer.name
+                    );
+                    if occupancy(seam) == 0 && !settings.output.is_empty() {
+                        seam.select_output(Some(settings.output.clone()));
+                    }
+                    let refusal = seam
+                        .new_attempt(
+                            &offer.attempt_id,
+                            Peer {
+                                ufrag: offer.ufrag.clone(),
+                                pwd: offer.pwd.clone(),
+                                aes256: offer.aes256.clone(),
+                                transport: offer.transport,
+                                fingerprint: offer.fingerprint.clone(),
+                                permissions: policy::guest_permissions(),
+                                owner: offer.is_owner,
+                            },
+                        )
+                        .err()
+                        .map(|error| error.to_string());
+                    if let Some(why) = refusal {
+                        lowlat_common::log_info!("lowlatd: declining {}: {why}", offer.attempt_id);
+                        let empty = no_credentials();
+                        client.send(
+                            "answer",
+                            &Answer {
+                                approved: false,
+                                attempt_id: &offer.attempt_id,
+                                data: AnswerData {
+                                    base: HostDataBase::default(),
+                                    creds: &empty,
+                                },
+                                to: &offer.from,
+                            },
+                        )?;
+                        seam.end_connection(&offer.attempt_id);
+                        peers.remove(&offer.attempt_id);
+                    } else {
+                        let host = seam.begin_p2p(&offer.attempt_id, 0)?;
+                        let creds = Credentials {
+                            aes256: (!host.aes256.is_empty()).then_some(host.aes256),
+                            fingerprint: host.fingerprint,
+                            ice_ufrag: host.ufrag,
+                            ice_pwd: host.pwd,
+                        };
+                        client.send(
+                            "answer",
+                            &Answer {
+                                approved: true,
+                                attempt_id: &offer.attempt_id,
+                                data: AnswerData { base: HostDataBase::default(), creds: &creds },
+                                to: &offer.from,
+                            },
+                        )?;
+                        lowlat_common::log_info!("lowlatd: answered, guest bound to port {}", host.port);
+                        app::announce_guests(seam);
+                    }
+                }
+            } else if let Some(attempt_id) = channel::is_reject(&asked) {
+                if let Some(offer) = pending.remove(&attempt_id) {
+                    lowlat_common::log_info!(
+                        "lowlatd: tray pid={} uid={} rejected {} ({})",
+                        who.pid, who.uid, offer.attempt_id, offer.name
+                    );
+                    let empty = no_credentials();
+                    client.send(
+                        "answer",
+                        &Answer {
+                            approved: false,
+                            attempt_id: &offer.attempt_id,
+                            data: AnswerData {
+                                base: HostDataBase::default(),
+                                creds: &empty,
+                            },
+                            to: &offer.from,
+                        },
+                    )?;
+                    peers.remove(&offer.attempt_id);
+                }
             } else {
                 app::on_action(seam, settings, who, &asked);
             }
@@ -1567,7 +1800,7 @@ async fn session_loop(
         // the channel decides whether it differs from what it last sent.
         // Nothing is worked out for nobody.
         if channel::trays() > 0 {
-            channel::state(&app::state(seam, &mut shown, peers, established));
+            channel::state(&app::state(seam, &mut shown, peers, established, &pending));
         }
 
         // **The display belongs to whichever session is in front of it, and

@@ -1266,6 +1266,7 @@ fn configured(cfg: &lowlat_host_config) -> Option<crate::admission::Config> {
                 wanted: std::sync::Arc::new(lowlat_audio::Wanted::new(audio_live)),
             }),
             codec,
+            allow_hevc: true,
             backend,
             cg_level,
             // **The generated picture's size, which is not a product

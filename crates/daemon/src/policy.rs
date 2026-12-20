@@ -9,6 +9,17 @@ impl AdmissionPolicy {
         !self.reject_all && (service_says_owner || self.allow_guests)
     }
 }
+
+/// What an admitted guest is allowed to drive.
+///
+/// **The signaling service's relayed permissions are not a boundary this
+/// host enforces.** It marked the offered guests as offering no input even
+/// when this host admits them, so the admission decision alone would seat a
+/// guest that cannot drive anything. The decision that stands is admission,
+/// and an admitted guest gets every input device.
+pub(crate) fn guest_permissions() -> lowlat::inject::Permissions {
+    lowlat::inject::Permissions::default()
+}
 pub(crate) fn secure_signaling(server: &str) -> bool {
     server
         .strip_prefix("wss://")
@@ -56,6 +67,13 @@ mod tests {
             }
             .allows(true)
         );
+    }
+    #[test]
+    fn an_admitted_guest_gets_every_input_device() {
+        let permissions = guest_permissions();
+        assert!(permissions.keyboard);
+        assert!(permissions.pointer);
+        assert!(permissions.gamepad);
     }
     #[test]
     fn session_tokens_require_tls() {

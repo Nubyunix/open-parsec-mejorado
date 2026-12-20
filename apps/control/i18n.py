@@ -8,7 +8,7 @@ from pathlib import Path
 
 from gi.repository import GLib
 
-LANGUAGES = {'en': 'English', 'fr': 'Français'}
+LANGUAGES = {'en': 'English', 'es': 'Español', 'fr': 'Français'}
 FILE = Path(GLib.get_user_config_dir()) / 'openparsec' / 'ui.json'
 
 
@@ -35,7 +35,11 @@ LANGUAGE = load_language()
 
 
 def _(text):
-    return FRENCH.get(text, text) if LANGUAGE == 'fr' else text
+    if LANGUAGE == 'fr':
+        return FRENCH.get(text, text)
+    if LANGUAGE == 'es':
+        return SPANISH.get(text, text)
+    return text
 
 
 FRENCH = {
@@ -108,6 +112,10 @@ FRENCH = {
     'None yet.': 'Aucune pour l’instant.',
     'Not active since the last restart': 'Inactive depuis le dernier redémarrage',
     'Needs the one-time install (Settings page).': 'Nécessite l’installation unique (page Réglages).',
+    'Blocked by kernel lockdown: this PC boots with Secure Boot, which forbids changing the screen EDID. Custom resolutions require removing the lockdown boot option and disabling Secure Boot.':
+        'Bloqué par le verrouillage du noyau : ce PC démarre avec Secure Boot, qui interdit de modifier l’EDID de l’écran. Les résolutions personnalisées nécessitent de retirer l’option de démarrage lockdown et de désactiver Secure Boot.',
+    'Kernel lockdown (Secure Boot) blocks custom resolutions.':
+        'Le verrouillage du noyau (Secure Boot) bloque les résolutions personnalisées.',
     'Updating the screen’s modes…': 'Mise à jour des modes de l’écran…',
     'The screen refused: {}': 'L’écran a refusé : {}',
     'Mode {} added.': 'Mode {} ajouté.',
@@ -140,6 +148,9 @@ FRENCH = {
     'No client connected.': 'Aucun client connecté.', 'Remote client': 'Client distant',
     'Owner': 'Propriétaire', 'Guest': 'Invité', 'connected': 'connecté', 'connecting…': 'connexion…',
     'Disconnect': 'Déconnecter',
+    'Wants to connect to this PC': 'Veut se connecter à ce PC',
+    'Reject': 'Refuser', 'Approve': 'Accepter', 'Always allow': 'Toujours autoriser',
+    'Permissions:': 'Permissions :', 'Keyboard': 'Clavier', 'Mouse': 'Souris', 'Gamepad': 'Manette',
     'Parsec client connected': 'Client Parsec connecté', 'Parsec client disconnected': 'Client Parsec déconnecté',
     ' (owner)': ' (propriétaire)',
     # log
@@ -147,6 +158,7 @@ FRENCH = {
     'Refresh': 'Actualiser', 'No lines.': 'Aucune ligne.',
     # settings
     'Host': 'Hôte', 'PC name': 'Nom du PC', 'Allow Parsec guests': 'Autoriser les invités Parsec',
+    'Approve guests before they connect': 'Approuver les invités avant leur connexion',
     'Clipboard': 'Presse-papiers',
     'Text only, owner only. Takes effect immediately, no restart.':
         'Texte uniquement, réservé au propriétaire. Changement immédiat, sans redémarrage.',
@@ -165,4 +177,140 @@ FRENCH = {
     # tray
     'Show Open Parsec': 'Afficher Open Parsec', 'Quit': 'Quitter',
     'Start the service': 'Démarrer le service', 'Stop the service': 'Arrêter le service',
+}
+
+SPANISH = {
+    # window and service
+    'Connecting to the service…': 'Conectando al servicio…',
+    'Start': 'Iniciar', 'Stop': 'Detener', 'Restart': 'Reiniciar',
+    'Unapplied changes. Applying restarts the service and disconnects the current session.':
+        'Cambios sin aplicar. Al aplicar se reinicia el servicio y se desconecta la sesión actual.',
+    'Cancel': 'Cancelar', 'Apply': 'Aplicar',
+    'Changes discarded.': 'Cambios descartados.',
+    'Applying settings and restarting the service…': 'Aplicando ajustes y reiniciando el servicio…',
+    'Settings applied, service restarted.': 'Ajustes aplicados, servicio reiniciado.',
+    'Could not apply: {}': 'No se pudo aplicar: {}',
+    'Service started.': 'Servicio iniciado.', 'Service stopped.': 'Servicio detenido.', 'Service restarted.': 'Servicio reiniciado.',
+    'No terminal available for sudo.': 'No hay terminal disponible para sudo.',
+    'Opened in a terminal: enter your password there.': 'Se abrió en una terminal: ingresá tu contraseña ahí.',
+    'Request sent to the host.': 'Solicitud enviada al host.',
+    # pages
+    'Dashboard': 'Panel', 'Screens': 'Pantallas', 'Profiles': 'Perfiles', 'Sessions': 'Sesiones',
+    'Log': 'Registro', 'Settings': 'Ajustes',
+    # dashboard
+    'Parsec client': 'Cliente de Parsec',
+    'Main screen': 'Pantalla principal', 'Second screen': 'Pantalla secundaria',
+    'Screen mode: {}': 'Modo de pantalla: {}',
+    'Not streamed': 'No transmitida', 'Streaming off': 'Transmisión apagada',
+    'Target: {}  ·  {} Mbit/s max.  ·  {}': 'Objetivo: {}  ·  {} Mbit/s máx.  ·  {}',
+    'Live performance': 'Rendimiento en vivo',
+    'Refreshed every 2 seconds while the window is open.': 'Se actualiza cada 2 segundos mientras la ventana está abierta.',
+    'NVENC load': 'Carga NVENC', 'Encoding': 'Codificación', 'Network latency': 'Latencia de red',
+    'Encoder latency': 'Latencia del codificador', 'Encoded streams': 'Streams codificados',
+    'Sent: {}': 'Enviado: {}',
+    'Native': 'Nativo', 'Native ({} Hz)': 'Nativo ({} Hz)',
+    # live state
+    'Online  ·  {} session(s)': 'En línea  ·  {} sesión(es)',
+    'Online  ·  waiting for a client': 'En línea  ·  esperando un cliente',
+    'Service stopped or unreachable': 'Servicio detenido o inaccesible',
+    'Offline': 'Sin conexión', 'Waiting': 'Esperando', 'Connecting…': 'Conectando…',
+    'Clipboard: {}': 'Portapapeles: {}',
+    'active with the owner': 'activo con el propietario', 'ready': 'listo', 'inactive': 'inactivo',
+    '  ·  dual screen': '  ·  pantalla dual',
+    # screens
+    'Mode of each screen, and the FPS, bitrate and codec of each stream. A stream never goes above its screen’s refresh rate.':
+        'Modo de cada pantalla y FPS, bitrate y códec de cada stream. Un stream nunca supera la tasa de refresco de su pantalla.',
+    'Reload screens': 'Recargar pantallas',
+    'Screens unreadable: {}': 'No se pueden leer las pantallas: {}',
+    'not detected': 'no detectada',
+    'Stream this screen': 'Transmitir esta pantalla',
+    '   (current)': '   (actual)',
+    'Switch mode': 'Cambiar modo',
+    'Screen mode': 'Modo de pantalla',
+    'Applied right away on this PC, with 15 s to confirm. ★ = recommended mode.':
+        'Se aplica en el momento en esta PC, con 15 s para confirmar. ★ = modo recomendado.',
+    'Stream FPS': 'FPS del stream',
+    'Above {} Hz the stream stays capped at {} FPS.': 'Por encima de {} Hz el stream queda limitado a {} FPS.',
+    'Max bitrate (Mbit/s)': 'Bitrate máximo (Mbit/s)',
+    'Codec': 'Códec',
+    'H.264  (most compatible)': 'H.264  (más compatible)',
+    'HEVC / H.265  (better picture at the same bitrate)': 'HEVC / H.265  (mejor imagen con el mismo bitrate)',
+    'Falls back to H.264 if the Parsec client cannot decode HEVC.':
+        'Vuelve a H.264 si el cliente de Parsec no puede decodificar HEVC.',
+    'Falls back to H.264 if the Parsec client does not offer HEVC for this screen. Experimental.':
+        'Vuelve a H.264 si el cliente de Parsec no ofrece HEVC para esta pantalla. Experimental.',
+    'Custom resolutions': 'Resoluciones personalizadas',
+    'Width': 'Ancho', 'Height': 'Alto', 'Hz': 'Hz',
+    'Add and try': 'Agregar y probar', 'Remove': 'Quitar',
+    'Restore my custom resolutions': 'Restaurar mis resoluciones personalizadas',
+    'Added to the screen’s EDID (reduced blanking timings). They disappear when the PC restarts; one click brings them back. A screen may refuse a mode: you have 15 s to confirm.':
+        'Se agregan al EDID de la pantalla (timings de blanking reducido). Desaparecen cuando se reinicia la PC; un clic las vuelve a aplicar. Una pantalla puede rechazar un modo: tenés 15 s para confirmar.',
+    'Blocked by kernel lockdown: this PC boots with Secure Boot, which forbids changing the screen EDID. Custom resolutions require removing the lockdown boot option and disabling Secure Boot.':
+        'Bloqueado por el lockdown del kernel: esta PC arranca con Secure Boot, que prohíbe cambiar el EDID de la pantalla. Las resoluciones personalizadas requieren quitar la opción de arranque lockdown y desactivar Secure Boot.',
+    'Kernel lockdown (Secure Boot) blocks custom resolutions.':
+        'El lockdown del kernel (Secure Boot) bloquea las resoluciones personalizadas.',
+    'None yet.': 'Todavía ninguna.',
+    'Not active since the last restart': 'Inactiva desde el último reinicio',
+    'Needs the one-time install (Settings page).': 'Requiere la instalación única (página Ajustes).',
+    'Updating the screen’s modes…': 'Actualizando los modos de la pantalla…',
+    'The screen refused: {}': 'La pantalla lo rechazó: {}',
+    'Mode {} added.': 'Modo {} agregado.',
+    'Mode {} was added but GNOME does not list it: the screen or the link refused it.':
+        'Se agregó el modo {}, pero GNOME no lo lista: la pantalla o el enlace lo rechazó.',
+    'At most 6 custom resolutions per screen.': 'Como máximo 6 resoluciones personalizadas por pantalla.',
+    'Mode refused: {}': 'Modo rechazado: {}',
+    'Keep this display mode?': '¿Mantener este modo de pantalla?',
+    'Revert': 'Revertir', 'Keep': 'Mantener',
+    '{} switches to {}.': '{} cambia a {}.',
+    'Reverting automatically in {} s.': 'Se revierte automáticamente en {} s.',
+    'Display mode saved.': 'Modo de pantalla guardado.',
+    'Previous mode restored.': 'Modo anterior restaurado.',
+    'Display error: {}': 'Error de pantalla: {}',
+    # profiles
+    'A profile changes FPS, bitrate, codecs and dual screen in one click, then restarts the service. A personal profile can also remember the screen modes.':
+        'Un perfil cambia FPS, bitrate, códecs y pantalla dual en un clic, y reinicia el servicio. Un perfil personal también puede recordar los modos de pantalla.',
+    'Save the current settings as a profile': 'Guardar los ajustes actuales como perfil',
+    'Profile name': 'Nombre del perfil', 'Include the screen modes': 'Incluir los modos de pantalla', 'Save': 'Guardar',
+    '   (built-in)': '   (integrado)', 'Delete': 'Borrar',
+    'Main {} · {} Mbit/s': 'Principal {} · {} Mbit/s', 'Second {} · {} Mbit/s': 'Secundario {} · {} Mbit/s',
+    'Second screen off': 'Pantalla secundaria apagada', 'Modes: {}': 'Modos: {}',
+    'Invalid or reserved profile name.': 'Nombre de perfil inválido o reservado.',
+    'Profile “{}” saved.': 'Perfil “{}” guardado.', 'Profile “{}” deleted.': 'Perfil “{}” borrado.',
+    'Profile “{}” applied.': 'Perfil “{}” aplicado.',
+    'Profile “{}”: screen modes changed.': 'Perfil “{}”: modos de pantalla cambiados.',
+    'Profile modes refused: {}': 'Modos del perfil rechazados: {}',
+    'Gaming': 'Juego', 'Desktop': 'Escritorio', 'Weak connection': 'Conexión débil', 'Single screen': 'Una sola pantalla',
+    # sessions
+    'No client connected.': 'Ningún cliente conectado.', 'Remote client': 'Cliente remoto',
+    'Owner': 'Propietario', 'Guest': 'Invitado', 'connected': 'conectado', 'connecting…': 'conectando…',
+    'Disconnect': 'Desconectar',
+    'Parsec client connected': 'Cliente de Parsec conectado', 'Parsec client disconnected': 'Cliente de Parsec desconectado',
+    ' (owner)': ' (propietario)',
+    'Wants to connect to this PC': 'Quiere conectarse a esta PC',
+    'Reject': 'Rechazar', 'Approve': 'Aceptar', 'Always allow': 'Aceptar siempre',
+    'Permissions:': 'Permisos:', 'Keyboard': 'Teclado', 'Mouse': 'Mouse', 'Gamepad': 'Mando',
+    # log
+    'Filter…': 'Filtrar…', 'Hide repetitive lines': 'Ocultar líneas repetitivas', 'Follow': 'Seguir',
+    'Refresh': 'Actualizar', 'No lines.': 'Sin líneas.',
+    # settings
+    'Host': 'Host', 'PC name': 'Nombre de la PC', 'Allow Parsec guests': 'Permitir invitados de Parsec',
+    'Approve guests before they connect': 'Aprobar invitados antes de que se conecten',
+    'Clipboard': 'Portapapeles',
+    'Text only, owner only. Takes effect immediately, no restart.':
+        'Solo texto, solo propietario. Tiene efecto inmediato, sin reiniciar.',
+    'Sync with my client': 'Sincronizar con mi cliente',
+    'Clipboard updated.': 'Portapapeles actualizado.', 'Could not change the clipboard.': 'No se pudo cambiar el portapapeles.',
+    'Parsec account': 'Cuenta de Parsec', 'Sign in to make this PC reachable in Parsec.': 'Iniciá sesión para que esta PC sea accesible en Parsec.',
+    'Sign in': 'Iniciar sesión', 'Open the Parsec client': 'Abrir el cliente de Parsec',
+    'The official Parsec client is not installed.': 'El cliente oficial de Parsec no está instalado.',
+    'Password-free actions': 'Acciones sin contraseña',
+    'Active: settings, service and custom resolutions work without a password.':
+        'Activo: ajustes, servicio y resoluciones personalizadas funcionan sin contraseña.',
+    'Inactive: each action opens a terminal for your password. A one-time install fixes that.':
+        'Inactivo: cada acción abre una terminal para tu contraseña. Una instalación única lo soluciona.',
+    'Install (once)': 'Instalar (una sola vez)',
+    'Language': 'Idioma', 'The window restarts in the chosen language.': 'La ventana se reinicia en el idioma elegido.',
+    # tray
+    'Show Open Parsec': 'Mostrar Open Parsec', 'Quit': 'Salir',
+    'Start the service': 'Iniciar el servicio', 'Stop the service': 'Detener el servicio',
 }

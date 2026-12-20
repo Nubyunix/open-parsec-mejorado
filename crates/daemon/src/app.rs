@@ -144,6 +144,8 @@ pub(crate) struct Settings {
     /// controller, so nothing below the session can see it. This makes the
     /// count testable without a second physical head. Selecting it is refused.
     pub(crate) fake_output: bool,
+    /// Require the host person to approve non-owner guests before they connect.
+    pub(crate) approve_guests: bool,
 }
 
 /// What this host would tell a client it is doing, right now.
@@ -395,6 +397,25 @@ pub(crate) fn on_action(
             lowlat_common::log_info!("lowlatd: {by} asked to kick guest {guest}, who is not here");
         }
     }
+    if let Some(change) = crate::channel::is_perm_change(body) {
+        let permissions = lowlat::inject::Permissions {
+            pointer: change.mouse,
+            keyboard: change.keyboard,
+            gamepad: change.gamepad,
+        };
+        if seam.set_permissions(change.guest, permissions) {
+            lowlat_common::log_info!(
+                "lowlatd: {by} set guest {} perms keyboard={} mouse={} gamepad={}",
+                change.guest, change.keyboard, change.mouse, change.gamepad
+            );
+            announce_guests(seam);
+        } else {
+            lowlat_common::log_info!(
+                "lowlatd: {by} asked to change perms for guest {}, who is not here",
+                change.guest
+            );
+        }
+    }
     // **The same reader a guest's request goes to**, so what a tray may change
     // and what a guest may change are one rule rather than two that drift.
     if let Some(config) = crate::channel::is_config(body) {
@@ -434,6 +455,7 @@ pub(crate) fn state(
     shown: &mut Shown,
     peers: &std::collections::HashMap<String, crate::Introduced>,
     established: &std::collections::HashSet<String>,
+    pending: &std::collections::HashMap<String, crate::PendingOffer>,
 ) -> serde_json::Value {
     let captured = seam.captured();
     if captured != shown.captured {
@@ -462,11 +484,37 @@ pub(crate) fn state(
         .guests()
         .iter()
         .map(|guest| {
+            let name = peers
+                .get(&guest.attempt)
+                .map(|peer| peer.name.as_str())
+                .filter(|name| !name.is_empty())
+                .map(str::to_owned)
+                .unwrap_or_else(|| format!("guest {}", guest.number));
             serde_json::json!({
                 "id": guest.number,
                 "owner": guest.owner,
-                "name": peers.get(&guest.attempt).map_or("", |peer| peer.name.as_str()),
+                "name": name,
                 "connected": established.contains(&guest.attempt),
+                "perms": {
+                    "keyboard": guest.permissions.keyboard,
+                    "mouse": guest.permissions.pointer,
+                    "gamepad": guest.permissions.gamepad,
+                },
+            })
+        })
+        .collect();
+    let pending: Vec<serde_json::Value> = pending
+        .values()
+        .map(|offer| {
+            let name = if offer.name.is_empty() {
+                format!("guest {}", offer.user_id)
+            } else {
+                offer.name.clone()
+            };
+            serde_json::json!({
+                "attempt": offer.attempt_id,
+                "name": name,
+                "user_id": offer.user_id,
             })
         })
         .collect();
@@ -484,7 +532,18 @@ pub(crate) fn state(
         "bitrate": bitrate_mbps,
         "codec": codec,
         "guests": guests,
+        "pending": pending,
     })
+}
+
+pub(crate) fn announce_pending(
+    seam: &Admission,
+    peers: &std::collections::HashMap<String, crate::Introduced>,
+    established: &std::collections::HashSet<String>,
+    pending: &std::collections::HashMap<String, crate::PendingOffer>,
+) {
+    let mut shown = Shown::default();
+    crate::channel::state(&state(seam, &mut shown, peers, established, pending));
 }
 
 /// Pass the desktop's own clipboard to the guests that may have it.

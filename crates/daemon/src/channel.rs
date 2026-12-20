@@ -374,6 +374,51 @@ pub(crate) fn is_kick(body: &[u8]) -> Option<u32> {
         .and_then(|guest| u32::try_from(guest).ok())
 }
 
+/// A tray's request to change what one guest may drive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PermChange {
+    pub guest: u32,
+    pub keyboard: bool,
+    pub mouse: bool,
+    pub gamepad: bool,
+}
+
+pub(crate) fn is_perm_change(body: &[u8]) -> Option<PermChange> {
+    let value = serde_json::from_slice::<serde_json::Value>(body).ok()?;
+    let perms = value.get("perms")?;
+    let guest = u32::try_from(perms.get("id")?.as_u64()?).ok()?;
+    Some(PermChange {
+        guest,
+        keyboard: perms.get("keyboard")?.as_bool()?,
+        mouse: perms.get("mouse")?.as_bool()?,
+        gamepad: perms.get("gamepad")?.as_bool()?,
+    })
+}
+
+pub(crate) fn is_approve(body: &[u8]) -> Option<String> {
+    serde_json::from_slice::<serde_json::Value>(body)
+        .ok()?
+        .get("approve")?
+        .as_str()
+        .map(str::to_owned)
+}
+
+pub(crate) fn is_reject(body: &[u8]) -> Option<String> {
+    serde_json::from_slice::<serde_json::Value>(body)
+        .ok()?
+        .get("reject")?
+        .as_str()
+        .map(str::to_owned)
+}
+
+pub(crate) fn is_always_allow(body: &[u8]) -> Option<String> {
+    serde_json::from_slice::<serde_json::Value>(body)
+        .ok()?
+        .get("always_allow")?
+        .as_str()
+        .map(str::to_owned)
+}
+
 /// A tray's request to change the stream, in the shape a guest's own
 /// request has, so the two are answered by one rule.
 pub(crate) fn config(config: &serde_json::Value) -> Vec<u8> {

@@ -1182,10 +1182,17 @@ impl<'a> Session<'a> {
 
         // SAFETY: the union member written is the one matching the codec, and
         // it is read back through the same member for the life of the encoder.
+        //
+        // **One reference on both codecs.** A stock decoder keeps the
+        // reference lists its parameter sets declare; the P4 preset otherwise
+        // lets the second codec use four, and a client that does not follow
+        // every short-term reference set the same way shows stale and ghosted
+        // blocks. One reference is what every other backend here emits.
         unsafe {
             match config.codec {
                 Codec::H264 => {
                     let h264 = &mut encode_config.encodeCodecConfig.h264Config;
+                    h264.maxNumRefFrames = 1;
                     h264.idrPeriod = f::NVENC_INFINITE_GOPLENGTH;
                     // Parameter sets on every keyframe. A guest that joins
                     // mid-stream is then decodable from the next keyframe
@@ -1210,9 +1217,15 @@ impl<'a> Session<'a> {
                 }
                 Codec::H265 => {
                     let hevc = &mut encode_config.encodeCodecConfig.hevcConfig;
+                    hevc.maxNumRefFramesInDPB = 1;
+                    // The buffer alone is not enough: the list the slices
+                    // default to is the preset's own, and the sequence set
+                    // says so.
+                    hevc.numRefL0 = f::NV_ENC_NUM_REF_FRAMES_1;
                     hevc.idrPeriod = f::NVENC_INFINITE_GOPLENGTH;
                     hevc.set_repeatSPSPPS(1);
                     let vui = &mut hevc.hevcVUIParameters;
+                    vui.bitstreamRestrictionFlag = 1;
                     vui.videoSignalTypePresentFlag = 1;
                     vui.videoFormat = colour::VIDEO_FORMAT_UNSPECIFIED;
                     vui.videoFullRangeFlag = colour::FULL_RANGE;

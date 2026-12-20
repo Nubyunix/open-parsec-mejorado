@@ -66,6 +66,7 @@ fn main() {
             Ok("h265" | "hevc") => Codec::H265,
             _ => Codec::H264,
         },
+        allow_hevc: true,
         backend,
         configured_mbps: 10.0,
         min_mbps: 1.0,
