@@ -18,6 +18,20 @@ The host uses Parsec services. Other computers, friends and outgoing connections
 
 ## Quick install
 
+### Paquete `.deb` (Ubuntu 24.04–26.x, amd64)
+
+Descargá el `.deb` y su `.sha256` desde la página de Releases de este fork, y luego:
+
+```sh
+sha256sum -c open-parsec_0.2.0-mejorado1_amd64.deb.sha256
+sudo apt install ./open-parsec_0.2.0-mejorado1_amd64.deb
+sudo open-parsec-login --install
+systemctl --user daemon-reload && systemctl --user enable --now open-parsec-session.service
+python3 /opt/open-parsec/scripts/setup-desktop.py
+```
+
+### Archivo `.tar.gz`
+
 Download the Linux x86_64 archive from this repository's Releases page, extract it and run:
 
 ```sh
