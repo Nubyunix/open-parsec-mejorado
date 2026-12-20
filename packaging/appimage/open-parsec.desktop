@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Open Parsec
+Comment=Linux hosting and Open Parsec settings
+Exec=AppRun
+Icon=open-parsec
+Terminal=false
+Categories=Network;RemoteAccess;
+StartupNotify=false
+StartupWMClass=org.openparsec.Desktop
+X-AppImage-Version=@VERSION@

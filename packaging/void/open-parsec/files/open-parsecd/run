@@ -1,0 +1,22 @@
+#!/bin/sh
+set -e
+exec 2>&1
+
+# systemd reads the environment files itself; runit sources them.
+set -a
+. /etc/openparsec/settings.env
+. /etc/openparsec/session.env
+set +a
+
+cd /
+
+# Make the vendor encoder device before the daemon resolves its devices,
+# matching the systemd unit's ExecStartPre.
+if [ -x /usr/bin/nvidia-modprobe ]; then
+    /usr/bin/nvidia-modprobe -u -c=0 >/dev/null 2>&1 || true
+fi
+
+# LOWLATD_ARGS is a systemd-quoted string holding a shell-quoted argument
+# list. Turn it back into positional parameters.
+eval "set -- $LOWLATD_ARGS"
+exec /opt/open-parsec/bin/open-parsecd "$@"

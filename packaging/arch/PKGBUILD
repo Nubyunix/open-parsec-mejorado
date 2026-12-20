@@ -1,0 +1,73 @@
+# Maintainer: Nubyunix <278818735+Nubyunix@users.noreply.github.com>
+pkgname=open-parsec
+pkgver=0.2.0.mejorado3
+pkgrel=1
+_ver=0.2.0-mejorado3
+pkgdesc="Open Parsec host for Linux (fork mejorado)"
+arch=('x86_64')
+url="https://github.com/Nubyunix/open-parsec-mejorado"
+license=('MIT')
+depends=('polkit' 'python' 'python-gobject' 'gtk3' 'libayatana-appindicator'
+         'desktop-file-utils' 'vulkan-icd-loader' 'libglvnd' 'mesa' 'libpulse'
+         'opus' 'openssl' 'libdrm' 'ca-certificates' 'xterm')
+makedepends=('rust')
+source=("https://github.com/Nubyunix/open-parsec-mejorado/releases/download/v${_ver}/open-parsec-${_ver}-source.tar.gz")
+sha256sums=('ebe35aafcd911baa5828d29c6312b0dcf58a19055e75a441fa33033db2602bbf')
+install=open-parsec.install
+
+prepare() {
+	cd "$srcdir/open-parsec-mejorado-$_ver"
+	export CARGO_HOME="$srcdir/cargo"
+	cargo fetch --locked
+}
+
+build() {
+	cd "$srcdir/open-parsec-mejorado-$_ver"
+	export CARGO_HOME="$srcdir/cargo"
+	export CARGO_TARGET_DIR="$srcdir/target"
+	cargo build --frozen --release -p lowlatd -p open-parsec-probe
+}
+
+check() {
+	cd "$srcdir/open-parsec-mejorado-$_ver"
+	export CARGO_HOME="$srcdir/cargo"
+	export CARGO_TARGET_DIR="$srcdir/target"
+	OPEN_PARSEC_OWNER_UID=1000 cargo test --frozen --locked -p lowlatd
+}
+
+package() {
+	cd "$srcdir/open-parsec-mejorado-$_ver"
+	local target="$srcdir/target/release"
+
+	install -Dm755 "$target/open-parsecd" "$pkgdir/opt/open-parsec/bin/open-parsecd"
+	install -Dm755 "$target/open-parsec-probe" "$pkgdir/opt/open-parsec/bin/open-parsec-probe"
+	install -Dm755 open-parsec "$pkgdir/opt/open-parsec/open-parsec"
+
+	install -d "$pkgdir/opt/open-parsec/apps/control/assets"
+	for file in displays.py i18n.py clipboard_gnome.py gnome_mode.py \
+		desktop_icons.py desktop_app.py host_channel.py control.py \
+		index.html app.js style.css; do
+		install -m644 "apps/control/$file" "$pkgdir/opt/open-parsec/apps/control/$file"
+	done
+	install -m644 apps/control/assets/* "$pkgdir/opt/open-parsec/apps/control/assets/"
+
+	install -Dm644 scripts/setup-desktop.py "$pkgdir/opt/open-parsec/scripts/setup-desktop.py"
+	install -Dm755 scripts/uninstall-openparsec.sh "$pkgdir/opt/open-parsec/scripts/uninstall-openparsec.sh"
+	install -Dm755 scripts/open-parsec-login.py "$pkgdir/usr/bin/open-parsec-login"
+	install -Dm755 packaging/openparsec/openparsec-apply "$pkgdir/usr/libexec/openparsec-apply"
+	install -Dm755 packaging/openparsec/openparsec-service "$pkgdir/usr/libexec/openparsec-service"
+	ln -s /opt/open-parsec/open-parsec "$pkgdir/usr/bin/open-parsec"
+
+	install -Dm644 packaging/openparsec/org.openparsec.apply.policy "$pkgdir/usr/share/polkit-1/actions/org.openparsec.apply.policy"
+	install -Dm644 packaging/openparsec/49-openparsec.rules "$pkgdir/usr/share/open-parsec/49-openparsec.rules.in"
+	install -Dm644 packaging/openparsec/org.openparsec.Desktop.desktop "$pkgdir/usr/share/applications/org.openparsec.Desktop.desktop"
+	install -Dm644 apps/control/assets/openparsec.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/org.openparsec.Desktop.png"
+
+	install -Dm644 packaging/openparsec/open-parsecd.service "$pkgdir/usr/lib/systemd/system/open-parsecd.service"
+	install -Dm644 packaging/openparsec/open-parsec-session.service "$pkgdir/usr/lib/systemd/user/open-parsec-session.service"
+
+	install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+	install -Dm644 UPSTREAM.md "$pkgdir/usr/share/doc/open-parsec/UPSTREAM.md"
+	install -Dm644 README.md "$pkgdir/usr/share/doc/open-parsec/README.md"
+	install -Dm644 RELEASE-NOTES.md "$pkgdir/usr/share/doc/open-parsec/RELEASE-NOTES.md"
+}

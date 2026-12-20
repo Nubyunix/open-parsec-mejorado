@@ -1,0 +1,166 @@
+#!/bin/sh
+# Open Parsec: manage the host service on systemd or runit.
+set -eu
+
+SERVICE=open-parsecd
+UNIT=open-parsecd.service
+RUNIT_SV=/etc/sv/open-parsecd
+RUNIT_LINK=/var/service/open-parsecd
+LOG=/var/log/open-parsecd/current
+USAGE='usage: openparsec-service status|enabled|enable|disable|start|stop|restart|logs [recent|journal] [lines]'
+
+init_system() {
+    if [ -d /run/systemd/system ]; then
+        echo systemd
+    elif command -v sv >/dev/null 2>&1; then
+        echo runit
+    elif command -v systemctl >/dev/null 2>&1; then
+        echo systemd
+    else
+        echo none
+    fi
+}
+
+need_root() {
+    [ "$(id -u)" = 0 ] || { echo 'openparsec-service: run as root' >&2; exit 2; }
+}
+
+link_runit() {
+    [ -d "$RUNIT_SV" ] || { echo "openparsec-service: $RUNIT_SV is missing" >&2; exit 2; }
+    if [ -d /run/runit ]; then
+        ln -sfn /run/runit/supervise.open-parsecd "$RUNIT_SV/supervise"
+        mkdir -p "$RUNIT_SV/log"
+        ln -sfn /run/runit/supervise.open-parsecd-log "$RUNIT_SV/log/supervise"
+    fi
+    if [ -L "$RUNIT_LINK" ] && [ "$(readlink "$RUNIT_LINK" 2>/dev/null || true)" = "$RUNIT_SV" ]; then
+        return 0
+    fi
+    mkdir -p /var/service
+    ln -sfn "$RUNIT_SV" "$RUNIT_LINK"
+}
+
+# runsvdir notices new service links every few seconds. Wait for it before
+# asking sv to start or restart, so a fresh install or upgrade is reliable.
+runit_activate() {
+    want_restart=$1
+    attempts=0
+    while [ "$attempts" -lt 12 ]; do
+        state=$(sv status "$SERVICE" 2>&1) || true
+        case "$state" in
+            run:*)
+                if [ "$want_restart" = 1 ]; then
+                    sv restart "$SERVICE"
+                else
+                    sv up "$SERVICE" >/dev/null
+                fi
+                return 0
+                ;;
+        esac
+        if sv up "$SERVICE" >/dev/null 2>&1; then
+            return 0
+        fi
+        attempts=$((attempts + 1))
+        sleep 1
+    done
+    echo "openparsec-service: runit did not pick up $SERVICE; check $RUNIT_LINK" >&2
+    return 1
+}
+
+logs() {
+    mode=${1:-journal}
+    lines=${2:-1500}
+    case "$lines" in ''|*[!0-9]*) lines=1500 ;; esac
+    case "$mode" in
+        recent|5s)
+            if [ "$init" = systemd ]; then
+                journalctl -u "$UNIT" --since=-5s -o cat --no-pager
+            elif [ -r "$LOG" ]; then
+                tail -n "$lines" "$LOG"
+            else
+                echo 'openparsec-service: no service log available' >&2
+                return 1
+            fi
+            ;;
+        journal|*)
+            if [ "$init" = systemd ]; then
+                journalctl -u "$UNIT" -b -n "$lines" -o short --no-pager
+            elif [ -r "$LOG" ]; then
+                tail -n "$lines" "$LOG"
+            else
+                echo 'openparsec-service: no service log available' >&2
+                return 1
+            fi
+            ;;
+    esac
+}
+
+init=$(init_system)
+verb=${1:-}
+[ -n "$verb" ] || { echo "$USAGE" >&2; exit 2; }
+
+case "$verb" in
+    status)
+        case "$init" in
+            systemd) systemctl is-active "$UNIT" ;;
+            runit)
+                state=$(sv status "$SERVICE" 2>&1) || true
+                if [ -n "$state" ]; then printf '%s\n' "$state"; fi
+                case "$state" in run:*) exit 0 ;; *) exit 3 ;; esac
+                ;;
+            *) exit 3 ;;
+        esac
+        ;;
+    enabled)
+        case "$init" in
+            systemd) systemctl is-enabled --quiet "$UNIT" ;;
+            runit) [ -L "$RUNIT_LINK" ] || [ -d "$RUNIT_LINK" ] ;;
+            *) exit 3 ;;
+        esac
+        ;;
+    enable)
+        need_root
+        case "$init" in
+            systemd) systemctl enable "$UNIT" ;;
+            runit) link_runit ;;
+            *) exit 3 ;;
+        esac
+        ;;
+    disable)
+        need_root
+        case "$init" in
+            systemd) systemctl disable --now "$UNIT" ;;
+            runit)
+                sv down "$SERVICE" >/dev/null 2>&1 || true
+                rm -f "$RUNIT_LINK"
+                ;;
+            *) exit 3 ;;
+        esac
+        ;;
+    start|stop|restart)
+        need_root
+        case "$init" in
+            systemd) systemctl "$verb" "$UNIT" ;;
+            runit)
+                if [ "$verb" = stop ]; then
+                    sv down "$SERVICE"
+                else
+                    link_runit
+                    if [ "$verb" = restart ]; then
+                        runit_activate 1
+                    else
+                        runit_activate 0
+                    fi
+                fi
+                ;;
+            *) exit 3 ;;
+        esac
+        ;;
+    logs)
+        shift
+        logs "${1:-journal}" "${2:-1500}"
+        ;;
+    *)
+        echo "$USAGE" >&2
+        exit 2
+        ;;
+esac

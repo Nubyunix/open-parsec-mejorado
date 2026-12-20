@@ -1,0 +1,77 @@
+# Template file for 'open-parsec'
+pkgname=open-parsec
+version=0.2.0.mejorado3
+revision=1
+_ver=0.2.0-mejorado3
+wrksrc="open-parsec-mejorado-${_ver}"
+archs="x86_64"
+nocross=yes
+build_helper="rust"
+python_version=ignore
+hostmakedepends="cargo rust"
+depends="polkit python3 python3-gobject gtk+3 libayatana-appindicator
+ desktop-file-utils vulkan-loader mesa libglvnd libpulseaudio opus openssl libdrm
+ ca-certificates xterm dbus elogind runit"
+short_desc="Open Parsec host for Linux (fork mejorado)"
+maintainer="Nubyunix <278818735+Nubyunix@users.noreply.github.com>"
+license="MIT"
+homepage="https://github.com/Nubyunix/open-parsec-mejorado"
+distfiles="https://github.com/Nubyunix/open-parsec-mejorado/releases/download/v${_ver}/open-parsec-${_ver}-source.tar.gz"
+checksum=ebe35aafcd911baa5828d29c6312b0dcf58a19055e75a441fa33033db2602bbf
+
+do_build() {
+	cargo build --locked --release -p lowlatd -p open-parsec-probe
+}
+
+do_check() {
+	OPEN_PARSEC_OWNER_UID=1000 cargo test --locked -p lowlatd
+}
+
+do_install() {
+	vmkdir opt/open-parsec/bin
+	vinstall target/release/open-parsecd 755 opt/open-parsec/bin
+	vinstall target/release/open-parsec-probe 755 opt/open-parsec/bin
+	vinstall open-parsec 755 opt/open-parsec
+
+	vmkdir opt/open-parsec/apps/control
+	for f in apps/control/displays.py apps/control/i18n.py \
+		apps/control/clipboard_gnome.py apps/control/gnome_mode.py \
+		apps/control/desktop_icons.py apps/control/desktop_app.py \
+		apps/control/host_channel.py apps/control/control.py \
+		apps/control/index.html apps/control/app.js apps/control/style.css; do
+		vinstall "$f" 644 opt/open-parsec/apps/control
+	done
+	vmkdir opt/open-parsec/apps/control/assets
+	for f in apps/control/assets/*; do
+		vinstall "$f" 644 opt/open-parsec/apps/control/assets
+	done
+
+	vmkdir opt/open-parsec/scripts
+	vinstall scripts/setup-desktop.py 644 opt/open-parsec/scripts
+	vinstall scripts/uninstall-openparsec.sh 755 opt/open-parsec/scripts
+	vinstall scripts/open-parsec-login.py 755 usr/bin open-parsec-login
+	vmkdir usr/libexec
+	vinstall packaging/openparsec/openparsec-apply 755 usr/libexec
+	vinstall packaging/openparsec/openparsec-service 755 usr/libexec
+	vmkdir usr/bin
+	ln -s /opt/open-parsec/open-parsec "${DESTDIR}/usr/bin/open-parsec"
+
+	vmkdir usr/share/polkit-1/actions
+	vinstall packaging/openparsec/org.openparsec.apply.policy 644 usr/share/polkit-1/actions
+	vmkdir usr/share/open-parsec
+	vinstall packaging/openparsec/49-openparsec.rules 644 usr/share/open-parsec 49-openparsec.rules.in
+	vmkdir usr/share/applications
+	vinstall packaging/openparsec/org.openparsec.Desktop.desktop 644 usr/share/applications
+	vmkdir usr/share/icons/hicolor/256x256/apps
+	vinstall apps/control/assets/openparsec.png 644 usr/share/icons/hicolor/256x256/apps org.openparsec.Desktop.png
+	vmkdir usr/share/doc/open-parsec
+	vdoc UPSTREAM.md
+	vdoc README.md
+	vdoc RELEASE-NOTES.md
+
+}
+
+post_install() {
+	vsv open-parsecd
+	vlicense LICENSE
+}

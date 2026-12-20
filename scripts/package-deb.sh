@@ -3,7 +3,7 @@
 # Usage: scripts/package-deb.sh [version]   (binaries must already exist in bin/)
 set -eu
 cd "$(dirname "$0")/.."
-version=${1:-0.2.0-mejorado2}
+version=${1:-0.2.0-mejorado3}
 case "$version" in ''|*[!0-9A-Za-z.+~-]*) echo 'Invalid package version' >&2; exit 2;; esac
 for tool in dpkg-deb install strip md5sum; do
     command -v "$tool" >/dev/null || { echo "Missing required tool: $tool" >&2; exit 2; }
@@ -14,7 +14,7 @@ stage=$(mktemp -d "${TMPDIR:-/tmp}/open-parsec-deb.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 root="$stage/root"
 mkdir -p "$root/DEBIAN" "$root/opt/open-parsec/bin" "$root/opt/open-parsec/apps/control/assets" \
-    "$root/opt/open-parsec/scripts" "$root/usr/local/bin" "$root/usr/local/libexec" \
+    "$root/opt/open-parsec/scripts" "$root/usr/bin" "$root/usr/libexec" \
     "$root/usr/share/polkit-1/actions" "$root/usr/share/applications" \
     "$root/usr/share/icons/hicolor/256x256/apps" "$root/usr/share/open-parsec" \
     "$root/usr/share/doc/open-parsec" "$root/etc/systemd/system" "$root/etc/systemd/user" \
@@ -33,9 +33,11 @@ install -m 644 apps/control/displays.py apps/control/i18n.py apps/control/clipbo
     apps/control/app.js apps/control/style.css "$root/opt/open-parsec/apps/control/"
 install -m 644 apps/control/assets/* "$root/opt/open-parsec/apps/control/assets/"
 install -m 644 scripts/setup-desktop.py "$root/opt/open-parsec/scripts/setup-desktop.py"
-install -m 755 packaging/openparsec/openparsec-apply "$root/usr/local/libexec/openparsec-apply"
-install -m 755 scripts/open-parsec-login.py "$root/usr/local/bin/open-parsec-login"
-ln -s /opt/open-parsec/open-parsec "$root/usr/local/bin/open-parsec"
+install -m 755 scripts/uninstall-openparsec.sh "$root/opt/open-parsec/scripts/uninstall-openparsec.sh"
+install -m 755 packaging/openparsec/openparsec-apply "$root/usr/libexec/openparsec-apply"
+install -m 755 packaging/openparsec/openparsec-service "$root/usr/libexec/openparsec-service"
+install -m 755 scripts/open-parsec-login.py "$root/usr/bin/open-parsec-login"
+ln -s /opt/open-parsec/open-parsec "$root/usr/bin/open-parsec"
 
 # System integration.
 install -m 644 packaging/openparsec/org.openparsec.apply.policy "$root/usr/share/polkit-1/actions/"
@@ -85,6 +87,7 @@ set -e
 if [ "$1" = "configure" ]; then
     OWNER=""
     for candidate in \
+        "$(id -nu "${PKEXEC_UID:-0}" 2>/dev/null || true)" \
         "${SUDO_USER:-}" \
         "$(loginctl list-sessions --no-legend 2>/dev/null | awk '$3 != "root" { print $3; exit }')" \
         "$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/ { print $1; exit }')"
@@ -115,6 +118,8 @@ PY
         printf 'KESSEL_SESSION=\n' > /etc/openparsec/session.env
     fi
     chmod 600 /etc/openparsec/settings.env /etc/openparsec/session.env 2>/dev/null || true
+    rm -f /usr/local/bin/open-parsec /usr/local/bin/open-parsec-login \
+          /usr/local/libexec/openparsec-apply /usr/local/libexec/openparsec-service
 
     update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
     if command -v gtk-update-icon-cache >/dev/null 2>&1; then
@@ -122,12 +127,19 @@ PY
     fi
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload >/dev/null 2>&1 || true
-        systemctl enable open-parsecd.service >/dev/null 2>&1 || true
-        if [ -n "${2:-}" ]; then systemctl try-restart open-parsecd.service >/dev/null 2>&1 || true; fi
+        if [ -x /usr/libexec/openparsec-service ]; then
+            /usr/libexec/openparsec-service enable >/dev/null 2>&1 || true
+            if [ -n "${2:-}" ] && /usr/libexec/openparsec-service status >/dev/null 2>&1; then
+                /usr/libexec/openparsec-service restart >/dev/null 2>&1 || true
+            fi
+        else
+            systemctl enable open-parsecd.service >/dev/null 2>&1 || true
+            if [ -n "${2:-}" ]; then systemctl try-restart open-parsecd.service >/dev/null 2>&1 || true; fi
+        fi
     fi
 
     if [ -z "${2:-}" ]; then
-        echo "Open Parsec instalado. Para terminar en tu sesión de escritorio:"
+        echo "Open Parsec instalado. Para terminar en tu sesion de escritorio:"
         echo "  1) sudo open-parsec-login --install"
         echo "  2) systemctl --user daemon-reload && systemctl --user enable --now open-parsec-session.service"
         echo "  3) python3 /opt/open-parsec/scripts/setup-desktop.py"
@@ -140,7 +152,11 @@ cat > "$root/DEBIAN/prerm" <<'EOF'
 set -e
 if [ "$1" = "remove" ] || [ "$1" = "deconfigure" ]; then
     if [ -d /run/systemd/system ]; then
-        systemctl disable --now open-parsecd.service >/dev/null 2>&1 || true
+        if [ -x /usr/libexec/openparsec-service ]; then
+            /usr/libexec/openparsec-service disable >/dev/null 2>&1 || true
+        else
+            systemctl disable --now open-parsecd.service >/dev/null 2>&1 || true
+        fi
     fi
 fi
 EOF

@@ -8,9 +8,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check shell scripts
-        run: sh -n install.sh scripts/install-openparsec.sh scripts/package-release.sh
+        run: |
+          sh -n install.sh scripts/install-openparsec.sh scripts/package-release.sh
+          sh -n scripts/package-appimage.sh scripts/package-source.sh scripts/package-deb.sh
+          sh -n scripts/uninstall-openparsec.sh scripts/install-desktop-update.sh
+          sh -n packaging/appimage/AppRun packaging/appimage/openparsec-appimage-install
+          sh -n packaging/openparsec/openparsec-service
+          sh -n packaging/openparsec/runit/open-parsecd/run packaging/openparsec/runit/open-parsecd/log/run
+          sh -n packaging/void/open-parsec/files/open-parsecd/run packaging/void/open-parsec/files/open-parsecd/log/run
+          sh -n packaging/void/open-parsec/INSTALL packaging/void/open-parsec/REMOVE
+          bash -n packaging/void/open-parsec/template packaging/arch/PKGBUILD
+          sh -n packaging/arch/open-parsec.install
       - name: Check Python sources
-        run: python3 -m compileall -q apps/control scripts/setup-desktop.py
+        run: python3 -m compileall -q apps/control scripts/setup-desktop.py scripts/open-parsec-login.py packaging/openparsec/openparsec-apply
       - name: Run Python tests
         run: python3 -m unittest discover -s tests/openparsec
       - name: Validate launcher
@@ -18,3 +28,5 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y desktop-file-utils
           desktop-file-validate packaging/openparsec/org.openparsec.Desktop.desktop
+          sed 's/@VERSION@/0.0.0/' packaging/appimage/open-parsec.desktop > /tmp/open-parsec-appimage.desktop
+          desktop-file-validate /tmp/open-parsec-appimage.desktop

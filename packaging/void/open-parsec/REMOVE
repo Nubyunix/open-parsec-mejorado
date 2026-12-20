@@ -1,0 +1,15 @@
+#!/bin/sh
+# Runtime cleanup for xbps-remove; paths are relative to the target root.
+case "${ACTION:-}" in
+pre)
+    if command -v sv >/dev/null 2>&1 && [ -d etc/sv/open-parsecd ]; then
+        sv down open-parsecd >/dev/null 2>&1 || true
+    fi
+    rm -f var/service/open-parsecd \
+          etc/runit/runsvdir/current/open-parsecd \
+          etc/runit/runsvdir/default/open-parsecd 2>/dev/null || true
+    ;;
+post|purge)
+    rm -f etc/polkit-1/rules.d/49-openparsec.rules
+    ;;
+esac

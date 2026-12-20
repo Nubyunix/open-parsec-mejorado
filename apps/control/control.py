@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import secrets
 import shlex
+import shutil
 import socket
 import ssl
 import subprocess
@@ -112,13 +113,22 @@ def network():
             checks.append({"host":host,"ok":False,"error":str(error)})
     return checks
 
+def service_status():
+    for helper in ("/usr/libexec/openparsec-service",
+                   "/usr/local/libexec/openparsec-service"):
+        if os.path.exists(helper):
+            return run([helper, "status"])
+    if shutil.which("systemctl"):
+        return run(["systemctl", "is-active", "open-parsecd.service"])
+    return {"ok": False, "error": "no service manager found (systemctl or openparsec-service)"}
+
 def doctor(check_network=False):
     try: probe = run([binary("open-parsec-probe")], 12)
     except OSError as e: probe = {"ok":False,"error":str(e)}
-    return {"version":"0.2.0","session":os.getenv("XDG_SESSION_TYPE","unknown"),
+    return {"version":"0.2.0-mejorado3","session":os.getenv("XDG_SESSION_TYPE","unknown"),
         "desktop":os.getenv("XDG_CURRENT_DESKTOP","unknown"),
         "nvidia":run(["nvidia-smi","--query-gpu=name,driver_version,pci.bus_id","--format=csv,noheader"]),
-        "probe":probe, "service":run(["systemctl","is-active","open-parsecd.service"]),
+        "probe":probe, "service":service_status(),
         "network":network() if check_network else "not tested (doctor --network)",
         "notes":["-17: client decoder format error; not proof of an NVENC failure",
                  "-6101: check the client connection to Parsec services",

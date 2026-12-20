@@ -1,0 +1,81 @@
+#!/bin/sh
+# Runtime setup for xbps-install; paths are relative to the target root.
+case "${ACTION:-}" in
+post)
+    passwd=etc/passwd
+    [ -r "$passwd" ] || passwd=/etc/passwd
+    owner_uid=${OPENPARSEC_OWNER_UID:-}
+    if [ -z "$owner_uid" ]; then
+        if [ -n "${PKEXEC_UID:-}" ] && [ "$PKEXEC_UID" != 0 ]; then
+            owner_uid=$PKEXEC_UID
+        elif [ -n "${SUDO_UID:-}" ] && [ "$SUDO_UID" != 0 ]; then
+            owner_uid=$SUDO_UID
+        elif [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
+            owner_uid=$(id -u "$SUDO_USER" 2>/dev/null || true)
+        fi
+    fi
+    case "$owner_uid" in ''|*[!0-9]*|0) owner_uid="" ;; esac
+    if [ -z "$owner_uid" ]; then
+        owner_uid=$(awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/ { print $3; exit }' "$passwd")
+    fi
+    [ -n "$owner_uid" ] || owner_uid=1000
+    owner=$(awk -F: -v uid="$owner_uid" '$3 == uid { print $1; exit }' "$passwd")
+    case "$owner" in ''|*[!A-Za-z0-9_.-]*) owner="" ;; esac
+
+    install -d -m 755 etc/openparsec etc/polkit-1/rules.d var/log/open-parsecd
+
+    if [ ! -e etc/openparsec/settings.env ] && [ -r opt/open-parsec/apps/control/control.py ]; then
+        python3 -B - "$owner_uid" <<'PY'
+import importlib.util
+import sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location('openparsec_control', 'opt/open-parsec/apps/control/control.py')
+control = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(control)
+control.atomic(Path('etc/openparsec/settings.env'),
+               control.environment(control.DEFAULT | {'owner_uid': int(sys.argv[1]), 'output': ''}))
+PY
+    fi
+    if [ ! -e etc/openparsec/session.env ]; then
+        install -m 600 /dev/null etc/openparsec/session.env
+        printf 'KESSEL_SESSION=\n' > etc/openparsec/session.env
+    fi
+    chmod 600 etc/openparsec/settings.env etc/openparsec/session.env 2>/dev/null || true
+
+    if [ -n "$owner" ] && [ ! -e etc/polkit-1/rules.d/49-openparsec.rules ] && [ -r usr/share/open-parsec/49-openparsec.rules.in ]; then
+        sed "s/@OWNER@/$owner/g" usr/share/open-parsec/49-openparsec.rules.in > etc/polkit-1/rules.d/49-openparsec.rules
+        chmod 644 etc/polkit-1/rules.d/49-openparsec.rules
+    fi
+
+    if [ -d var/service ] || [ -d etc/runit/runsvdir/current ]; then
+        if [ "$UPDATE" = yes ]; then
+            if [ -e var/service/open-parsecd ] || [ -L var/service/open-parsecd ] || \
+               [ -e etc/runit/runsvdir/current/open-parsecd ] || [ -L etc/runit/runsvdir/current/open-parsecd ]; then
+                if command -v sv >/dev/null 2>&1; then
+                    sv restart open-parsecd >/dev/null 2>&1 || sv up open-parsecd >/dev/null 2>&1 || true
+                fi
+            fi
+        else
+            if [ -d var/service ]; then
+                ln -sfn /etc/sv/open-parsecd var/service/open-parsecd
+            elif [ -d etc/runit/runsvdir/current ]; then
+                ln -sfn /etc/sv/open-parsecd etc/runit/runsvdir/current/open-parsecd
+            fi
+            if command -v sv >/dev/null 2>&1; then
+                # runsvdir rescans /var/service every few seconds; wait so the
+                # install finishes with the service actually supervised.
+                attempts=0
+                while [ "$attempts" -lt 10 ]; do
+                    state=$(sv status open-parsecd 2>/dev/null || true)
+                    case "$state" in run:*) break ;; esac
+                    sv up open-parsecd >/dev/null 2>&1 || true
+                    state=$(sv status open-parsecd 2>/dev/null || true)
+                    case "$state" in run:*) break ;; esac
+                    attempts=$((attempts + 1))
+                    sleep 1
+                done
+            fi
+        fi
+    fi
+    ;;
+esac

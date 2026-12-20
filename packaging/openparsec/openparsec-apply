@@ -3,9 +3,9 @@
 
 Run through pkexec only. It never runs code from the user's home: it reads
 settings.json as plain data, checks every field against a fixed list, writes
-/etc/openparsec/settings.env and drives open-parsecd.service.
+/etc/openparsec/settings.env and drives the host service (systemd or runit).
 """
-import glob, json, math, os, pwd, re, shlex, stat, subprocess, sys, tempfile, time
+import glob, json, math, os, pwd, re, shlex, shutil, stat, subprocess, sys, tempfile, time
 
 UNIT = "open-parsecd.service"
 TARGET = "/etc/openparsec/settings.env"
@@ -160,7 +160,7 @@ def environment(config):
     if config["approve_guests"]:
         args += ["--approve-guests"]
     uid = config["owner_uid"]
-    return ("# Open Parsec — written by /usr/local/libexec/openparsec-apply\n"
+    return ("# Open Parsec — written by /usr/libexec/openparsec-apply\n"
             "KESSEL_WS_SERVER=wss://kessel-ws.parsec.app\n"
             f"OPEN_PARSEC_OWNER_UID={uid}\n"
             f"OPEN_PARSEC_DEFAULT_OUTPUT={config['output']}\n"
@@ -270,8 +270,20 @@ def custom_modes(name, specs):
     print(open(sysfs + "/modes").read().strip())
 
 
-def systemctl(verb):
-    sys.exit(subprocess.run(["/usr/bin/systemctl", verb, UNIT]).returncode)
+def service(verb):
+    here = os.path.dirname(os.path.realpath(__file__))
+    helper = next((path for path in (os.path.join(here, "openparsec-service"),
+                                    "/usr/libexec/openparsec-service",
+                                    "/usr/local/libexec/openparsec-service")
+                   if os.path.exists(path)), None)
+    if helper:
+        command = [helper, verb]
+    else:
+        tool = shutil.which("systemctl")
+        if not tool:
+            fail("no service manager found (systemctl or openparsec-service)")
+        command = [tool, verb, UNIT]
+    sys.exit(subprocess.run(command).returncode)
 
 
 def main():
@@ -285,8 +297,8 @@ def main():
     uid = caller()
     if sys.argv[1] == "apply":
         write(environment(checked(read_settings(uid), uid)))
-        systemctl("restart")
-    systemctl(sys.argv[1])
+        service("restart")
+    service(sys.argv[1])
 
 
 if __name__ == "__main__":

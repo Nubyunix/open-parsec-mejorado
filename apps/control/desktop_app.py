@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Open Parsec native management UI, using the authenticated local host channel."""
-import ctypes, json, os, re, socket, subprocess, threading, sys, time
+import ctypes, json, os, re, shutil, socket, subprocess, threading, sys, time
 import urllib.request
 from pathlib import Path
 import gi
@@ -11,7 +11,16 @@ from i18n import _
 from host_channel import Channel
 
 LOGO = Path(__file__).with_name('assets') / 'openparsec.png'
-HELPER = '/usr/local/libexec/openparsec-apply'
+def helper_path(name):
+    for directory in ('/usr/libexec', '/usr/local/libexec'):
+        path = Path(directory) / name
+        if path.exists():
+            return str(path)
+    return '/usr/libexec/' + name
+
+HELPER = helper_path('openparsec-apply')
+SERVICE_HELPER = helper_path('openparsec-service')
+RUNIT_LOG = '/var/log/open-parsecd/current'
 AVATAR_URL = 'https://parsecusercontent.com/avatars/{}/avatar'
 AVATAR_MAX_BYTES = 4 * 1024 * 1024
 
@@ -62,6 +71,34 @@ def background(argv, done, timeout=60):
     threading.Thread(target=lambda: GLib.idle_add(done, *run(argv, timeout)), daemon=True).start()
 
 
+def background_call(function, done):
+    """Run a result-returning function off the UI thread."""
+    threading.Thread(target=lambda: GLib.idle_add(done, *function()), daemon=True).start()
+
+
+def service_logs(recent=False, lines=1500):
+    """Read the host service log from journald or the runit log file."""
+    if os.path.isdir('/run/systemd/system') and shutil.which('journalctl'):
+        if recent:
+            argv = ['journalctl', '-u', UNIT, '--since=-5s', '-o', 'cat', '--no-pager']
+        else:
+            argv = ['journalctl', '-u', UNIT, '-b', '-n', str(lines), '-o', 'short', '--no-pager']
+        code, out = run(argv, 4 if recent else 10)
+        if code == 0:
+            return code, out
+    if os.path.exists(SERVICE_HELPER):
+        argv = [SERVICE_HELPER, 'logs', 'recent' if recent else 'journal', str(200 if recent else lines)]
+        code, out = run(argv, 10)
+        if code == 0:
+            return code, out
+    try:
+        with open(RUNIT_LOG, errors='replace') as stream:
+            content = stream.read().splitlines()
+        return 0, '\n'.join(content[-(200 if recent else lines):])
+    except OSError as error:
+        return 1, str(error)
+
+
 def fps_text(value):
     return _('Native') if value == 0 else f'{value} FPS'
 
@@ -107,7 +144,7 @@ class Stats:
 
     def sample(self):
         result = {}
-        code, out = run(['journalctl', '-u', UNIT, '--since=-5s', '-o', 'cat', '--no-pager'], 4)
+        code, out = service_logs(recent=True)
         for line in out.splitlines() if code == 0 else []:
             if match := self.GUEST.search(line):
                 result.update(mbps=float(match[2]), encode_ms=float(match[3]), rtt=float(match[4]))
@@ -250,7 +287,12 @@ class App(Gtk.Application):
             background(['pkexec', HELPER, 'apply'], self.applied_done)
         else:
             source = self.directory / 'settings.env'
-            self.terminal(['/bin/sh', '-c', f"sudo install -m 600 '{source}' /etc/openparsec/settings.env && sudo systemctl restart {UNIT}"])
+            restart = 'openparsec-service' if Path(SERVICE_HELPER).exists() else 'systemctl'
+            if restart == 'openparsec-service':
+                command = f"sudo install -m 600 '{source}' /etc/openparsec/settings.env && sudo {SERVICE_HELPER} restart"
+            else:
+                command = f"sudo install -m 600 '{source}' /etc/openparsec/settings.env && sudo systemctl restart {UNIT}"
+            self.terminal(['/bin/sh', '-c', command])
             self.applied = dict(self.config); self.refresh_dirty()
 
     def applied_done(self, code, output):
@@ -262,19 +304,38 @@ class App(Gtk.Application):
         self.refresh_dirty(); self.update_dashboard_screens(); self.render(self.online, self.state)
 
     def service(self, verb):
+        if Path(HELPER).exists():
+            argv = ['pkexec', HELPER, verb]
+        elif Path(SERVICE_HELPER).exists():
+            argv = ['pkexec', SERVICE_HELPER, verb]
+        elif shutil.which('systemctl'):
+            argv = ['systemctl', '--no-ask-password', verb, UNIT]
+        else:
+            self.tell(_('Could not apply: {}').format('no service manager found')); return
         def done(code, output):
             if code != 0:
-                self.terminal(['sudo', 'systemctl', verb, UNIT]); return
+                fallback = ['sudo', SERVICE_HELPER, verb] if Path(SERVICE_HELPER).exists() else ['sudo', 'systemctl', verb, UNIT]
+                self.terminal(fallback); return
             self.tell({'start': _('Service started.'), 'stop': _('Service stopped.'), 'restart': _('Service restarted.')}[verb])
-        argv = ['pkexec', HELPER, verb] if Path(HELPER).exists() else ['systemctl', '--no-ask-password', verb, UNIT]
         background(argv, done)
 
     def toggle_service(self): self.service('stop' if self.online else 'start')
 
     def terminal(self, argv):
-        terminal = GLib.find_program_in_path('x-terminal-emulator') or GLib.find_program_in_path('gnome-terminal')
+        terminal = None
+        for name in ('x-terminal-emulator', 'gnome-terminal', 'kgx', 'konsole',
+                     'xfce4-terminal', 'mate-terminal', 'alacritty', 'kitty', 'foot', 'xterm'):
+            terminal = shutil.which(name)
+            if terminal: break
         if not terminal: self.tell(_('No terminal available for sudo.')); return
-        subprocess.Popen([terminal, '--', *argv] if terminal.endswith('gnome-terminal') else [terminal, '-e', *argv])
+        base = os.path.basename(terminal)
+        if base in ('gnome-terminal', 'kgx'):
+            command = [terminal, '--', *argv]
+        elif base in ('xfce4-terminal', 'mate-terminal'):
+            command = [terminal, '-x', *argv]
+        else:
+            command = [terminal, '-e', *argv]
+        subprocess.Popen(command)
         self.tell(_('Opened in a terminal: enter your password there.'))
 
     def request(self, message):
@@ -862,7 +923,7 @@ class App(Gtk.Application):
                      if (not wanted or wanted in l.lower()) and not (quiet and any(n in l for n in noisy))]
             self.journal_view.get_buffer().set_text('\n'.join(lines[-400:]) or _('No lines.'))
             adj = self.journal_scroll.get_vadjustment(); GLib.idle_add(lambda: adj.set_value(adj.get_upper()) or False)
-        background(['journalctl', '-u', UNIT, '-b', '-n', '1500', '-o', 'short', '--no-pager'], done, 10)
+        background_call(lambda: service_logs(recent=False, lines=1500), done)
 
     # ---------- settings ----------
     def settings_page(self):
@@ -913,10 +974,14 @@ class App(Gtk.Application):
         os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)])
 
     def clipboard_enabled(self):
+        if not shutil.which('systemctl') or not os.path.isdir('/run/systemd/system'):
+            return False
         return run(['systemctl', '--user', 'is-enabled', '--quiet', 'openparsec-clipboard.service'], 4)[0] == 0
 
     def toggle_clipboard(self, active):
         if self.loading: return
+        if not shutil.which('systemctl') or not os.path.isdir('/run/systemd/system'):
+            self.tell(_('Could not change the clipboard.')); return
         code, _out = run(['systemctl', '--user', 'enable' if active else 'disable', '--now', 'openparsec-clipboard.service'], 10)
         self.tell(_('Clipboard updated.') if code == 0 else _('Could not change the clipboard.'))
 

@@ -1,0 +1,93 @@
+configure_openparsec() {
+    owner_uid=${OPENPARSEC_OWNER_UID:-}
+    if [ -z "$owner_uid" ]; then
+        if [ -n "${PKEXEC_UID:-}" ] && [ "$PKEXEC_UID" != 0 ]; then
+            owner_uid=$PKEXEC_UID
+        elif [ -n "${SUDO_UID:-}" ] && [ "$SUDO_UID" != 0 ]; then
+            owner_uid=$SUDO_UID
+        elif [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
+            owner_uid=$(id -u "$SUDO_USER" 2>/dev/null || true)
+        fi
+    fi
+    case "$owner_uid" in ''|*[!0-9]*|0) owner_uid="" ;; esac
+    if [ -z "$owner_uid" ]; then
+        owner_uid=$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/ { print $3; exit }')
+    fi
+    [ -n "$owner_uid" ] || owner_uid=1000
+    owner=$(getent passwd "$owner_uid" | cut -d: -f1)
+    case "$owner" in ''|*[!A-Za-z0-9_.-]*) owner="" ;; esac
+
+    install -d -m 755 /etc/openparsec /etc/polkit-1/rules.d
+
+    if [ -n "$owner" ] && [ ! -e /etc/polkit-1/rules.d/49-openparsec.rules ]; then
+        sed "s/@OWNER@/$owner/g" /usr/share/open-parsec/49-openparsec.rules.in > /etc/polkit-1/rules.d/49-openparsec.rules
+        chmod 644 /etc/polkit-1/rules.d/49-openparsec.rules
+    fi
+
+    if [ ! -e /etc/openparsec/settings.env ]; then
+        python3 -B - "$owner_uid" <<'PY'
+import importlib.util
+import sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location('openparsec_control', '/opt/open-parsec/apps/control/control.py')
+control = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(control)
+control.atomic(Path('/etc/openparsec/settings.env'),
+               control.environment(control.DEFAULT | {'owner_uid': int(sys.argv[1]), 'output': ''}))
+PY
+    fi
+    if [ ! -e /etc/openparsec/session.env ]; then
+        install -m 600 /dev/null /etc/openparsec/session.env
+        printf 'KESSEL_SESSION=\n' > /etc/openparsec/session.env
+    fi
+    chmod 600 /etc/openparsec/settings.env /etc/openparsec/session.env 2>/dev/null || true
+}
+
+update_caches() {
+    if command -v update-desktop-database >/dev/null 2>&1; then
+        update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+    fi
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
+    fi
+}
+
+post_install() {
+    configure_openparsec
+    update_caches
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload >/dev/null 2>&1 || true
+        systemctl enable open-parsecd.service >/dev/null 2>&1 || true
+    fi
+    echo "Open Parsec installed. Finish setup in your desktop session:"
+    echo "  sudo open-parsec-login --install"
+    echo "  systemctl --user daemon-reload && systemctl --user enable --now open-parsec-session.service"
+    echo "  python3 /opt/open-parsec/scripts/setup-desktop.py"
+}
+
+post_upgrade() {
+    configure_openparsec
+    update_caches
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload >/dev/null 2>&1 || true
+        systemctl enable open-parsecd.service >/dev/null 2>&1 || true
+        if systemctl is-active --quiet open-parsecd.service; then
+            systemctl try-restart open-parsecd.service >/dev/null 2>&1 || true
+        fi
+    fi
+}
+
+pre_remove() {
+    if [ -d /run/systemd/system ]; then
+        systemctl disable --now open-parsecd.service >/dev/null 2>&1 || true
+    fi
+}
+
+post_remove() {
+    rm -f /etc/polkit-1/rules.d/49-openparsec.rules
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload >/dev/null 2>&1 || true
+    fi
+    update_caches
+    echo "Open Parsec removed. /etc/openparsec and ~/.config/openparsec were preserved."
+}

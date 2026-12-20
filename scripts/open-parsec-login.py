@@ -8,11 +8,11 @@ person runs, not a step the service takes. The token it obtains stays valid
 for as long as lowlatd keeps its signaling connection, which is what the
 daemon does on its own; a machine that has been off for a week logs in again.
 
-    lowlat-login                      # print what to put in lowlatd.env
-    sudo open-parsec-login --install       # write it there and restart lowlatd
-    sudo open-parsec-login --logout        # revoke the session lowlatd.env carries
+    open-parsec-login                  # print the session line
+    sudo open-parsec-login --install   # write it to /etc/openparsec/session.env and restart the host
+    sudo open-parsec-login --logout    # revoke the session the host carries
 
-Installed as lowlat-login; scripts/kessel-login.py in a checkout.
+Installed as open-parsec-login from scripts/open-parsec-login.py.
 
 The API host comes from KESSEL_API_SERVER when set. Standard library only.
 """
@@ -21,6 +21,7 @@ import argparse
 import getpass
 import json
 import os
+import shutil
 import subprocess
 import sys
 import urllib.error
@@ -58,7 +59,7 @@ def call(method, path, body=None, token=None):
     except urllib.error.HTTPError as error:
         return error.code, parse(error.read())
     except urllib.error.URLError as error:
-        sys.exit("kessel-login: cannot reach %s: %s" % (api_base(), error.reason))
+        sys.exit("open-parsec-login: cannot reach %s: %s" % (api_base(), error.reason))
 
 
 def parse(raw):
@@ -91,10 +92,10 @@ def login():
         return answer
     if status == 403 and "ip_unverified" in reason(answer):
         sys.exit(
-            "kessel-login: the service sent a mail to confirm this address; "
+            "open-parsec-login: the service sent a mail to confirm this address; "
             "confirm it and run this again (a two-factor code skips the check)"
         )
-    sys.exit("kessel-login: login refused, status=%d %s" % (status, reason(answer)))
+    sys.exit("open-parsec-login: login refused, status=%d %s" % (status, reason(answer)))
 
 
 def account_name(token):
@@ -109,7 +110,7 @@ def read_env():
         with open(ENV_FILE) as handle:
             return handle.read()
     except OSError as error:
-        sys.exit("kessel-login: cannot read %s: %s" % (ENV_FILE, error))
+        sys.exit("open-parsec-login: cannot read %s: %s" % (ENV_FILE, error))
 
 
 def install(token):
@@ -124,7 +125,20 @@ def install(token):
         lines.append("KESSEL_SESSION=" + token)
     with open(ENV_FILE, "w") as handle:
         handle.write("\n".join(lines) + "\n")
-    subprocess.run(["systemctl", "restart", UNIT], check=True)
+    restart_service()
+
+
+def restart_service():
+    for helper in ("/usr/libexec/openparsec-service",
+                   "/usr/local/libexec/openparsec-service"):
+        if os.path.exists(helper):
+            subprocess.run([helper, "restart"], check=True)
+            return
+    tool = shutil.which("systemctl")
+    if tool:
+        subprocess.run([tool, "restart", UNIT], check=True)
+        return
+    sys.exit("open-parsec-login: no service manager found (systemctl or openparsec-service)")
 
 
 def installed_token():
@@ -136,7 +150,7 @@ def installed_token():
 
 def need_root(what):
     if os.geteuid() != 0:
-        sys.exit("kessel-login: %s needs to run as root (sudo)" % what)
+        sys.exit("open-parsec-login: %s needs to run as root (sudo)" % what)
 
 
 def main():
@@ -149,11 +163,11 @@ def main():
         need_root("--logout")
         token = installed_token()
         if not token:
-            sys.exit("kessel-login: %s carries no session" % ENV_FILE)
+            sys.exit("open-parsec-login: %s carries no session" % ENV_FILE)
         status, answer = call("DELETE", "/auth/sessions", token=token)
         if status != 204:
-            sys.exit("kessel-login: revoke refused, status=%d %s" % (status, reason(answer)))
-        print("kessel-login: session revoked; %s still carries it, log in again before starting %s" % (ENV_FILE, UNIT))
+            sys.exit("open-parsec-login: revoke refused, status=%d %s" % (status, reason(answer)))
+        print("open-parsec-login: session revoked; %s still carries it, log in again before starting %s" % (ENV_FILE, UNIT))
         return
 
     if args.install:
@@ -162,10 +176,10 @@ def main():
     session = login()
     token = session["session_id"]
     name = account_name(token)
-    print("kessel-login: logged in as %s, host peer %s" % (name or "?", session.get("host_peer_id", "?")))
+    print("open-parsec-login: logged in as %s, host peer %s" % (name or "?", session.get("host_peer_id", "?")))
     if args.install:
         install(token)
-        print("kessel-login: written to %s, %s restarted" % (ENV_FILE, UNIT))
+        print("open-parsec-login: written to %s, %s restarted" % (ENV_FILE, UNIT))
     else:
         print("KESSEL_SESSION=" + token)
 

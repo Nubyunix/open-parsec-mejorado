@@ -11,4 +11,10 @@ rm -f /usr/share/applications/open-parsec.desktop
 update-desktop-database /usr/share/applications || true
 install -m 755 bin/open-parsecd /opt/open-parsec/bin/open-parsecd.new
 mv /opt/open-parsec/bin/open-parsecd.new /opt/open-parsec/bin/open-parsecd
-systemctl restart open-parsecd.service
+if [ -x /usr/libexec/openparsec-service ]; then
+    /usr/libexec/openparsec-service restart
+elif [ -x /usr/local/libexec/openparsec-service ]; then
+    /usr/local/libexec/openparsec-service restart
+else
+    systemctl restart open-parsecd.service
+fi

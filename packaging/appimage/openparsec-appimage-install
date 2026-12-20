@@ -1,0 +1,201 @@
+#!/bin/sh
+# Install the Open Parsec files bundled in the AppImage into the system.
+# Normally run as root by AppRun. OPENPARSEC_INSTALL_ROOT is used by the
+# packaging tests to stage files under a temporary directory.
+set -eu
+
+APPDIR=${APPDIR:-}
+if [ -z "$APPDIR" ]; then
+    APPDIR=$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)
+fi
+PAYLOAD="$APPDIR/opt/open-parsec"
+
+ROOT=${OPENPARSEC_INSTALL_ROOT:-/}
+case "$ROOT" in
+    /) ;;
+    */) ROOT=${ROOT%/} ;;
+esac
+dest() {
+    if [ "$ROOT" = / ]; then printf '%s' "$1"; else printf '%s%s' "$ROOT" "$1"; fi
+}
+
+[ -x "$PAYLOAD/bin/open-parsecd" ] && [ -x "$PAYLOAD/bin/open-parsec-probe" ] || { echo 'openparsec-install: payload is missing' >&2; exit 2; }
+[ -x "$APPDIR/usr/libexec/openparsec-apply" ] || { echo 'openparsec-install: helper is missing' >&2; exit 2; }
+command -v python3 >/dev/null 2>&1 || { echo 'openparsec-install: python3 is required' >&2; exit 2; }
+
+# Find the desktop user that invoked the installer. pkexec and sudo expose
+# it in the environment; fall back to the first regular account.
+owner_uid=${OPENPARSEC_OWNER_UID:-}
+if [ -z "$owner_uid" ]; then
+    owner_uid=${PKEXEC_UID:-${SUDO_UID:-}}
+fi
+if [ -z "$owner_uid" ]; then
+    owner_uid=$(python3 - <<'PY'
+import pwd
+for entry in pwd.getpwall():
+    if 1000 <= entry.pw_uid < 60000 and not entry.pw_shell.endswith(('nologin', 'false')):
+        print(entry.pw_uid)
+        break
+PY
+)
+fi
+owner=""
+if [ -n "$owner_uid" ] && [ "$owner_uid" != 0 ] 2>/dev/null; then
+    owner=$(id -nu "$owner_uid" 2>/dev/null || true)
+    case "$owner" in *[!A-Za-z0-9_.-]*) owner="" ;; esac
+fi
+if [ -z "$owner" ]; then
+    owner_uid=1000
+fi
+
+init=${OPENPARSEC_INIT:-}
+if [ -z "$init" ]; then
+    if [ -d /run/systemd/system ]; then
+        init=systemd
+    elif command -v sv >/dev/null 2>&1; then
+        init=runit
+    else
+        init=none
+    fi
+fi
+case "$init" in systemd|runit|none) ;; *)
+    echo "openparsec-install: OPENPARSEC_INIT must be systemd, runit or none" >&2
+    exit 2
+    ;;
+esac
+
+install -d \
+    "$(dest /opt/open-parsec/bin)" \
+    "$(dest /opt/open-parsec/apps/control/assets)" \
+    "$(dest /opt/open-parsec/scripts)" \
+    "$(dest /usr/bin)" \
+    "$(dest /usr/libexec)" \
+    "$(dest /usr/share/polkit-1/actions)" \
+    "$(dest /usr/share/open-parsec)" \
+    "$(dest /usr/share/applications)" \
+    "$(dest /usr/share/icons/hicolor/256x256/apps)" \
+    "$(dest /etc/openparsec)" \
+    "$(dest /etc/polkit-1/rules.d)"
+
+# Replace binaries by rename so an upgrade can replace the running daemon.
+for binary in open-parsecd open-parsec-probe; do
+    install -m 755 "$PAYLOAD/bin/$binary" "$(dest "/opt/open-parsec/bin/$binary.new")"
+    mv -f "$(dest "/opt/open-parsec/bin/$binary.new")" "$(dest "/opt/open-parsec/bin/$binary")"
+done
+
+install -m 755 "$PAYLOAD/open-parsec" "$(dest /opt/open-parsec/open-parsec)"
+for file in displays.py i18n.py clipboard_gnome.py gnome_mode.py desktop_icons.py \
+    desktop_app.py host_channel.py control.py index.html app.js style.css; do
+    install -m 644 "$PAYLOAD/apps/control/$file" "$(dest "/opt/open-parsec/apps/control/$file")"
+done
+for asset in "$PAYLOAD/apps/control/assets/"*; do
+    install -m 644 "$asset" "$(dest "/opt/open-parsec/apps/control/assets/$(basename "$asset")")"
+done
+install -m 644 "$PAYLOAD/scripts/setup-desktop.py" "$(dest /opt/open-parsec/scripts/setup-desktop.py)"
+install -m 755 "$PAYLOAD/scripts/uninstall-openparsec.sh" "$(dest /opt/open-parsec/scripts/uninstall-openparsec.sh)"
+
+install -m 755 "$APPDIR/usr/libexec/openparsec-apply" "$(dest /usr/libexec/openparsec-apply)"
+install -m 755 "$APPDIR/usr/libexec/openparsec-service" "$(dest /usr/libexec/openparsec-service)"
+install -m 755 "$APPDIR/usr/bin/open-parsec-login" "$(dest /usr/bin/open-parsec-login)"
+ln -sfn /opt/open-parsec/open-parsec "$(dest /usr/bin/open-parsec)"
+# Remove helpers left by the pre-0.2.0-mejorado3 /usr/local layout.
+rm -f "$(dest /usr/local/bin/open-parsec)" "$(dest /usr/local/bin/open-parsec-login)" \
+      "$(dest /usr/local/libexec/openparsec-apply)" "$(dest /usr/local/libexec/openparsec-service)"
+
+install -m 644 "$APPDIR/usr/share/polkit-1/actions/org.openparsec.apply.policy" "$(dest /usr/share/polkit-1/actions/org.openparsec.apply.policy)"
+install -m 644 "$APPDIR/usr/share/open-parsec/49-openparsec.rules.in" "$(dest /usr/share/open-parsec/49-openparsec.rules.in)"
+install -m 644 "$APPDIR/usr/share/applications/org.openparsec.Desktop.desktop" "$(dest /usr/share/applications/org.openparsec.Desktop.desktop)"
+install -m 644 "$APPDIR/usr/share/icons/hicolor/256x256/apps/org.openparsec.Desktop.png" "$(dest /usr/share/icons/hicolor/256x256/apps/org.openparsec.Desktop.png)"
+if [ -d "$APPDIR/usr/share/doc/open-parsec" ]; then
+    install -d "$(dest /usr/share/doc/open-parsec)"
+    for doc in "$APPDIR/usr/share/doc/open-parsec/"*; do
+        [ -f "$doc" ] && install -m 644 "$doc" "$(dest "/usr/share/doc/open-parsec/$(basename "$doc")")"
+    done
+fi
+
+if [ -n "$owner" ] && [ ! -e "$(dest /etc/polkit-1/rules.d/49-openparsec.rules)" ]; then
+    sed "s/@OWNER@/$owner/g" "$APPDIR/usr/share/open-parsec/49-openparsec.rules.in" > "$(dest /etc/polkit-1/rules.d/49-openparsec.rules)"
+    chmod 644 "$(dest /etc/polkit-1/rules.d/49-openparsec.rules)"
+fi
+
+if [ ! -e "$(dest /etc/openparsec/settings.env)" ]; then
+    python3 -B - "$(dest /etc/openparsec/settings.env)" "$(dest /opt/open-parsec/apps/control/control.py)" "$owner_uid" <<'PY'
+import importlib.util
+from pathlib import Path
+import sys
+
+target, control_path, uid = sys.argv[1], sys.argv[2], int(sys.argv[3])
+spec = importlib.util.spec_from_file_location('openparsec_control', control_path)
+control = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(control)
+control.atomic(Path(target), control.environment(control.DEFAULT | {'owner_uid': uid, 'output': ''}))
+PY
+    chmod 600 "$(dest /etc/openparsec/settings.env)"
+fi
+if [ ! -e "$(dest /etc/openparsec/session.env)" ]; then
+    install -m 600 /dev/null "$(dest /etc/openparsec/session.env)"
+    printf 'KESSEL_SESSION=\n' > "$(dest /etc/openparsec/session.env)"
+fi
+chmod 600 "$(dest /etc/openparsec/settings.env)" "$(dest /etc/openparsec/session.env)" 2>/dev/null || true
+
+if [ "$init" = systemd ]; then
+    install -d "$(dest /etc/systemd/system)" "$(dest /etc/systemd/user)"
+    install -m 644 "$APPDIR/etc/systemd/system/open-parsecd.service" "$(dest /etc/systemd/system/open-parsecd.service)"
+    install -m 644 "$APPDIR/etc/systemd/user/open-parsec-session.service" "$(dest /etc/systemd/user/open-parsec-session.service)"
+elif [ "$init" = runit ]; then
+    install -d "$(dest /etc/sv/open-parsecd/log)" "$(dest /var/log/open-parsecd)"
+    chmod 755 "$(dest /var/log/open-parsecd)"
+    install -m 755 "$APPDIR/etc/sv/open-parsecd/run" "$(dest /etc/sv/open-parsecd/run)"
+    install -m 755 "$APPDIR/etc/sv/open-parsecd/log/run" "$(dest /etc/sv/open-parsecd/log/run)"
+fi
+
+if [ "$ROOT" = / ]; then
+    if [ "$init" = systemd ] && command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+        systemctl daemon-reload >/dev/null 2>&1 || true
+        systemctl enable open-parsecd.service >/dev/null 2>&1 || true
+        if systemctl is-active --quiet open-parsecd.service; then
+            systemctl try-restart open-parsecd.service >/dev/null 2>&1 || true
+        fi
+    elif [ "$init" = runit ] && command -v sv >/dev/null 2>&1; then
+        if [ -d /run/runit ]; then
+            ln -sfn /run/runit/supervise.open-parsecd /etc/sv/open-parsecd/supervise
+            ln -sfn /run/runit/supervise.open-parsecd-log /etc/sv/open-parsecd/log/supervise
+        fi
+        mkdir -p /var/service
+        ln -sfn /etc/sv/open-parsecd /var/service/open-parsecd
+        # runsvdir scans /var/service every few seconds; wait for it so the
+        # reported install result reflects a service that actually started.
+        attempts=0
+        while [ "$attempts" -lt 12 ]; do
+            state=$(sv status open-parsecd 2>&1) || true
+            case "$state" in
+                run:*)
+                    sv restart open-parsecd >/dev/null 2>&1 || true
+                    break
+                    ;;
+            esac
+            if sv up open-parsecd >/dev/null 2>&1; then
+                break
+            fi
+            attempts=$((attempts + 1))
+            sleep 1
+        done
+    elif [ "$init" = none ]; then
+        echo 'openparsec-install: no supported service manager detected; files were installed only' >&2
+    fi
+    if command -v update-desktop-database >/dev/null 2>&1; then
+        update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+    fi
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
+    fi
+fi
+
+echo 'Open Parsec installed in /opt/open-parsec.'
+echo 'Sign in to Parsec: sudo open-parsec-login --install'
+if [ "$init" = systemd ]; then
+    echo 'Session helper: systemctl --user daemon-reload && systemctl --user enable --now open-parsec-session.service'
+    echo 'Desktop autostart: python3 /opt/open-parsec/scripts/setup-desktop.py'
+else
+    echo 'Session helper and desktop autostart: python3 /opt/open-parsec/scripts/setup-desktop.py'
+fi

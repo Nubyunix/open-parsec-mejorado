@@ -1,0 +1,225 @@
+#!/bin/sh
+# Open Parsec AppImage entry point: desktop UI, CLI, and system integration.
+set -eu
+
+if [ -z "${APPDIR:-}" ] || [ ! -d "$APPDIR/opt/open-parsec" ]; then
+    APPDIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+fi
+export APPDIR
+PAYLOAD="$APPDIR/opt/open-parsec"
+INSTALLER="$APPDIR/usr/libexec/openparsec-appimage-install"
+SELF=${APPIMAGE:-}
+if [ -n "$SELF" ]; then
+    case "$SELF" in /*) ;; *) SELF=$(pwd)/$SELF ;; esac
+else
+    SELF="$APPDIR/AppRun"
+fi
+
+ROOT=${OPENPARSEC_INSTALL_ROOT:-/}
+case "$ROOT" in
+    /) ;;
+    */) ROOT=${ROOT%/} ;;
+esac
+dest() {
+    if [ "$ROOT" = / ]; then printf '%s' "$1"; else printf '%s%s' "$ROOT" "$1"; fi
+}
+
+PYTHON=${OPENPARSEC_PYTHON:-}
+if [ -z "$PYTHON" ]; then
+    if [ -x /usr/bin/python3 ]; then
+        PYTHON=/usr/bin/python3
+    else
+        PYTHON=$(command -v python3 2>/dev/null || true)
+    fi
+fi
+
+VERSION=$(cat "$APPDIR/usr/share/open-parsec/version" 2>/dev/null || true)
+[ -n "$VERSION" ] || VERSION=0.2.0-mejorado3
+
+usage() {
+    cat <<EOF
+Open Parsec $VERSION AppImage
+
+Usage: $(basename -- "$SELF") [OPTION | COMMAND]
+
+  (no arguments)   launch the desktop interface
+  --background     start the panel indicator without opening the window
+  --install        install or update the system integration (asks for admin rights)
+  --uninstall      remove the system integration, keeping settings and tokens
+  --version        print the version
+  --help           show this help
+
+Commands passed to the local control plane:
+  doctor [--network]
+  web [--port PORT]
+  configure
+  export
+  test-video CODEC OUTPUT [--width N] [--height N]
+
+The interface needs Python 3 with GTK 3 bindings and libayatana-appindicator3.
+EOF
+}
+
+need_python() {
+    if [ -z "$PYTHON" ] || [ ! -x "$PYTHON" ]; then
+        echo 'Open Parsec: Python 3 is required but was not found.' >&2
+        exit 1
+    fi
+}
+
+need_gui() {
+    need_python
+    if ! "$PYTHON" -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk, GdkPixbuf, Pango' >/dev/null 2>&1; then
+        cat >&2 <<'EOF'
+Open Parsec needs the Python GTK 3 bindings (PyGObject).
+  Ubuntu/Debian: sudo apt install python3-gi gir1.2-gtk-3.0 libayatana-appindicator3-1
+  Arch:          sudo pacman -S python-gobject gtk3 libayatana-appindicator
+  Void:          sudo xbps-install python3-gobject gtk+3 libayatana-appindicator
+EOF
+        exit 1
+    fi
+    if ! "$PYTHON" -c 'import ctypes; ctypes.CDLL("libayatana-appindicator3.so.1")' >/dev/null 2>&1; then
+        cat >&2 <<'EOF'
+Open Parsec needs the Ayatana AppIndicator GTK 3 library.
+  Ubuntu/Debian: sudo apt install libayatana-appindicator3-1
+  Arch:          sudo pacman -S libayatana-appindicator
+  Void:          sudo xbps-install libayatana-appindicator
+EOF
+        exit 1
+    fi
+}
+
+installed() {
+    [ -x "$(dest /opt/open-parsec/bin/open-parsecd)" ] && [ -f "$(dest /usr/libexec/openparsec-apply)" ]
+}
+
+setup_user() {
+    [ -f "$(dest /opt/open-parsec/scripts/setup-desktop.py)" ] || return 0
+    need_python
+    if [ "$(id -u)" = 0 ]; then
+        user=${SUDO_USER:-}
+        if [ -z "$user" ] && [ -n "${PKEXEC_UID:-}" ]; then
+            user=$(id -nu "$PKEXEC_UID" 2>/dev/null || true)
+        fi
+        if [ -z "$user" ] || [ "$user" = root ]; then
+            return 0
+        fi
+        home=$(getent passwd "$user" 2>/dev/null | cut -d: -f6 || true)
+        [ -n "$home" ] || return 0
+        if command -v runuser >/dev/null 2>&1; then
+            runuser -u "$user" -- env HOME="$home" XDG_CONFIG_HOME="$home/.config" \
+                "$PYTHON" "$(dest /opt/open-parsec/scripts/setup-desktop.py)" || true
+        else
+            su -s /bin/sh "$user" -c "HOME='$home' '$PYTHON' '$(dest /opt/open-parsec/scripts/setup-desktop.py)'" || true
+        fi
+    else
+        "$PYTHON" "$(dest /opt/open-parsec/scripts/setup-desktop.py)" || true
+    fi
+}
+
+escalate() {
+    if [ -t 0 ] && [ -t 1 ] && command -v sudo >/dev/null 2>&1; then
+        sudo "$SELF" "$@"
+    elif command -v pkexec >/dev/null 2>&1 && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+        pkexec "$SELF" "$@"
+    elif command -v sudo >/dev/null 2>&1; then
+        sudo "$SELF" "$@"
+    else
+        echo 'Open Parsec: administrator rights are required. Install sudo or pkexec.' >&2
+        exit 1
+    fi
+}
+
+do_install() {
+    if [ -n "${OPENPARSEC_INSTALL_ROOT:-}" ]; then
+        sh "$INSTALLER"
+    elif [ "$(id -u)" = 0 ]; then
+        sh "$INSTALLER"
+    else
+        escalate --install-root
+    fi
+}
+
+do_uninstall() {
+    if [ "$ROOT" != / ]; then
+        echo 'Open Parsec: --uninstall cannot be combined with OPENPARSEC_INSTALL_ROOT.' >&2
+        exit 2
+    fi
+    if [ "$(id -u)" = 0 ]; then
+        sh "$PAYLOAD/scripts/uninstall-openparsec.sh"
+    else
+        escalate --uninstall-root
+        rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/org.openparsec.Desktop.desktop" \
+              "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/open-parsec-session.desktop"
+        echo 'Open Parsec removed. Settings and tokens were preserved.'
+    fi
+}
+
+launch_gui() {
+    if [ "$(id -u)" = 0 ]; then
+        echo 'Open Parsec: do not run the desktop interface as root.' >&2
+        exit 2
+    fi
+    need_gui
+    if ! installed; then
+        echo 'Open Parsec is not installed yet; installing the host integration...' >&2
+        if ! do_install; then
+            message="Open Parsec could not install the host integration. Run $(basename -- "$SELF") --install from a terminal."
+            echo "$message" >&2
+            if command -v zenity >/dev/null 2>&1 && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+                zenity --error --text="$message" >/dev/null 2>&1 || true
+            fi
+            exit 1
+        fi
+        if [ "$ROOT" = / ]; then
+            setup_user
+        fi
+    fi
+    export OPENPARSEC_APPIMAGE=1
+    if [ "${1:-}" = --background ]; then
+        exec "$PYTHON" "$PAYLOAD/apps/control/desktop_app.py" --background
+    fi
+    exec "$PYTHON" "$PAYLOAD/apps/control/desktop_app.py"
+}
+
+command=${1:-}
+case "$command" in
+    '')
+        launch_gui
+        ;;
+    --background)
+        launch_gui --background
+        ;;
+    --install)
+        do_install
+        if [ "$ROOT" = / ]; then
+            setup_user
+        fi
+        ;;
+    --install-root)
+        [ "$(id -u)" = 0 ] || { echo 'Open Parsec: --install-root requires root.' >&2; exit 2; }
+        sh "$INSTALLER"
+        ;;
+    --uninstall)
+        do_uninstall
+        ;;
+    --uninstall-root)
+        [ "$(id -u)" = 0 ] || { echo 'Open Parsec: --uninstall-root requires root.' >&2; exit 2; }
+        sh "$PAYLOAD/scripts/uninstall-openparsec.sh"
+        ;;
+    --version)
+        printf '%s\n' "$VERSION"
+        ;;
+    --help|-h)
+        usage
+        ;;
+    doctor|web|configure|export|test-video)
+        need_python
+        exec "$PYTHON" "$PAYLOAD/apps/control/control.py" "$@"
+        ;;
+    *)
+        echo "Open Parsec: unknown option or command: $command" >&2
+        usage >&2
+        exit 2
+        ;;
+esac
