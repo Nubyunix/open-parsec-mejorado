@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Open Parsec
+Comment=Linux hosting and Open Parsec settings
+Exec=/usr/bin/python3 /opt/open-parsec/apps/control/desktop_app.py
+Icon=org.openparsec.Desktop
+Terminal=false
+Categories=Network;RemoteAccess;
+StartupNotify=false
+StartupWMClass=org.openparsec.Desktop
