@@ -1,5 +1,7 @@
 # Open Parsec for Linux
 
+> **Versión modificada (fork no oficial).** Basada en Open Parsec 0.2.0 de [cottarts/Open-Parsec-for-Linux](https://github.com/cottarts/Open-Parsec-for-Linux). Agrega soporte para niri/Wayland (conectores `HDMI-A-1`/`HDMI-A-2`), interfaz en español, aprobación de invitados, permisos de entrada, límites de códec H.264, correcciones de NVENC y salida dual. Licencia MIT: ver `LICENSE` y `UPSTREAM.md`.
+
 A Linux host compatible with Parsec clients, based on [Lowlat](https://github.com/nomi-san/lowlat).
 See [release notes](RELEASE-NOTES.md) for per-display controls, connector requirements, Polkit permissions and known limitations.
 
