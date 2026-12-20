@@ -4,7 +4,7 @@
 
 Fork no oficial basado en Open Parsec 0.2.0 (ver `UPSTREAM.md` y `LICENSE`, MIT). Esta version agrega:
 
-- **AppImage x86_64** (`open-parsec-0.2.0-mejorado3-x86_64.AppImage`): incluye host, interfaz GTK, helpers e instalador de integracion; `--install`, `--uninstall`, `--background`, `--version`, `--help` y comandos CLI. Usa Python/GTK/AppIndicator del sistema.
+- **AppImage x86_64** (`open-parsec-0.2.0-x86_64.AppImage`): incluye host, interfaz GTK, helpers e instalador de integracion; `--install`, `--uninstall`, `--background`, `--version`, `--help` y comandos CLI. Usa Python/GTK/AppIndicator del sistema.
 - **Arch Linux** (`packaging/arch/PKGBUILD` + `open-parsec.install`): compila con `cargo`/`rust`, instala unidades systemd en `/usr/lib/systemd`, crea la configuracion inicial y la regla polkit, y conserva `/etc/openparsec` al actualizar.
 - **Void Linux (glibc y musl)** (`packaging/void/open-parsec/`): template para `xbps-src` con `build_helper="rust"`, scripts runit `run`/`log/run` (svlogd en `/var/log/open-parsecd`), `INSTALL`/`REMOVE` de runtime con enlace en `/var/service` y regla polkit. El source tarball de la release evita dependencias circulares de checksum.
 - **Helper de servicio** `openparsec-service` (`/usr/libexec/openparsec-service`) con `status`, `enabled`, `enable`, `disable`, `start`, `stop`, `restart` y `logs [recent|journal] [lines]`; detecta systemd o runit.
@@ -14,10 +14,10 @@ Fork no oficial basado en Open Parsec 0.2.0 (ver `UPSTREAM.md` y `LICENSE`, MIT)
 
 Artefactos de la release `v0.2.0-mejorado3`:
 
-- `open-parsec_0.2.0-mejorado3_amd64.deb` + `.sha256`
-- `open-parsec-0.2.0-mejorado3-x86_64.AppImage` + `.sha256`
-- `open-parsec-0.2.0-mejorado3-linux-x86_64.tar.gz` + `.sha256`
-- `open-parsec-0.2.0-mejorado3-source.tar.gz` + `.sha256` (usado por el PKGBUILD de Arch y el template de Void)
+- `open-parsec_0.2.0_amd64.deb` + `.sha256`
+- `open-parsec-0.2.0-x86_64.AppImage` + `.sha256`
+- `open-parsec-0.2.0-linux-x86_64.tar.gz` + `.sha256`
+- `open-parsec-0.2.0-source.tar.gz` + `.sha256` (usado por el PKGBUILD de Arch y el template de Void)
 
 Ver `docs/INSTALL.md` para instalacion, requisitos y desinstalacion.
 

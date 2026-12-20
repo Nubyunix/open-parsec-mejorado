@@ -4,6 +4,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 version=${1:-0.2.0-mejorado3}
+file_version=${2:-0.2.0}
 case "$version" in ''|*[!0-9A-Za-z.+~-]*) echo 'Invalid package version' >&2; exit 2;; esac
 for tool in dpkg-deb install strip md5sum; do
     command -v "$tool" >/dev/null || { echo "Missing required tool: $tool" >&2; exit 2; }
@@ -203,7 +204,7 @@ find "$root" -path "$root/DEBIAN" -prune -o -type d -exec chmod 755 {} +
 chmod 644 "$root/usr/share/doc/open-parsec/"*
 
 mkdir -p dist
-deb="dist/open-parsec_${version}_amd64.deb"
+deb="dist/open-parsec_${file_version}_amd64.deb"
 dpkg-deb --root-owner-group --build "$root" "$deb" >/dev/null
 (cd dist && sha256sum "$(basename "$deb")" > "$(basename "$deb").sha256")
 printf 'Package: %s\n' "$deb"

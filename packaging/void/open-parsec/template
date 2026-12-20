@@ -16,8 +16,8 @@ short_desc="Open Parsec host for Linux (fork mejorado)"
 maintainer="Nubyunix <278818735+Nubyunix@users.noreply.github.com>"
 license="MIT"
 homepage="https://github.com/Nubyunix/open-parsec-mejorado"
-distfiles="https://github.com/Nubyunix/open-parsec-mejorado/releases/download/v${_ver}/open-parsec-${_ver}-source.tar.gz"
-checksum=ebe35aafcd911baa5828d29c6312b0dcf58a19055e75a441fa33033db2602bbf
+distfiles="https://github.com/Nubyunix/open-parsec-mejorado/releases/download/v${_ver}/open-parsec-0.2.0-source.tar.gz"
+checksum=6669fb2b1c187848f773a253cf20711cf0c109fd08d442f41586de45169fb55a
 
 do_build() {
 	cargo build --locked --release -p lowlatd -p open-parsec-probe

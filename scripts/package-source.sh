@@ -4,9 +4,11 @@
 set -eu
 cd "$(dirname "$0")/.."
 version=${1:-0.2.0-mejorado3}
+file_version=${2:-0.2.0}
 case "$version" in ''|*[!0-9A-Za-z.+~-]*) echo 'Invalid source version' >&2; exit 2;; esac
+case "$file_version" in ''|*[!0-9A-Za-z.+~-]*) echo 'Invalid source file version' >&2; exit 2;; esac
 top="open-parsec-mejorado-$version"
-archive="open-parsec-$version-source.tar.gz"
+archive="open-parsec-$file_version-source.tar.gz"
 mkdir -p dist
 tar \
     --exclude='./dist' --exclude='./target' --exclude='./.git' --exclude='./local' \

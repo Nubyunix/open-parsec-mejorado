@@ -23,8 +23,8 @@ The host uses Parsec services. Other computers, friends and outgoing connections
 Descargá el `.deb` y su `.sha256` desde la página de Releases de este fork, y luego:
 
 ```sh
-sha256sum -c open-parsec_0.2.0-mejorado3_amd64.deb.sha256
-sudo apt install ./open-parsec_0.2.0-mejorado3_amd64.deb
+sha256sum -c open-parsec_0.2.0_amd64.deb.sha256
+sudo apt install ./open-parsec_0.2.0_amd64.deb
 sudo open-parsec-login --install
 systemctl --user daemon-reload && systemctl --user enable --now open-parsec-session.service
 python3 /opt/open-parsec/scripts/setup-desktop.py
@@ -32,12 +32,12 @@ python3 /opt/open-parsec/scripts/setup-desktop.py
 
 ### AppImage (amd64)
 
-Descargá `open-parsec-0.2.0-mejorado3-x86_64.AppImage` y su `.sha256` desde la página de Releases de este fork. La AppImage incluye los binarios del host, la interfaz GTK, los helpers y el instalador de integración:
+Descargá `open-parsec-0.2.0-x86_64.AppImage` y su `.sha256` desde la página de Releases de este fork. La AppImage incluye los binarios del host, la interfaz GTK, los helpers y el instalador de integración:
 
 ```sh
-sha256sum -c open-parsec-0.2.0-mejorado3-x86_64.AppImage.sha256
-chmod +x open-parsec-0.2.0-mejorado3-x86_64.AppImage
-./open-parsec-0.2.0-mejorado3-x86_64.AppImage --install
+sha256sum -c open-parsec-0.2.0-x86_64.AppImage.sha256
+chmod +x open-parsec-0.2.0-x86_64.AppImage
+./open-parsec-0.2.0-x86_64.AppImage --install
 sudo open-parsec-login --install
 python3 /opt/open-parsec/scripts/setup-desktop.py
 # En systemd además:
@@ -46,7 +46,7 @@ systemctl --user daemon-reload && systemctl --user enable --now open-parsec-sess
 
 Después abrí la AppImage (o el lanzador **Open Parsec** del menú) para usar la interfaz. La primera vez que se ejecuta sin una instalación previa, la AppImage pide permisos de administrador e instala la integración del sistema (servicio `open-parsecd` en systemd o runit, regla polkit, lanzador y autostart). Para actualizar la integración, ejecutá de nuevo `--install`; para quitarla sin borrar configuración ni tokens, `--uninstall`. `--background` inicia solo el indicador y `--help` muestra los comandos disponibles.
 
-Requiere Python 3 con PyGObject/GTK 3 y `libayatana-appindicator3` del sistema (en Ubuntu: `python3-gi gir1.2-gtk-3.0 libayatana-appindicator3-1`; en Arch: `python-gobject gtk3 libayatana-appindicator`; en Void: `python3-gobject gtk+3 libayatana-appindicator`). También podés usar la línea de comandos desde la AppImage: `./open-parsec-0.2.0-mejorado3-x86_64.AppImage doctor`.
+Requiere Python 3 con PyGObject/GTK 3 y `libayatana-appindicator3` del sistema (en Ubuntu: `python3-gi gir1.2-gtk-3.0 libayatana-appindicator3-1`; en Arch: `python-gobject gtk3 libayatana-appindicator`; en Void: `python3-gobject gtk+3 libayatana-appindicator`). También podés usar la línea de comandos desde la AppImage: `./open-parsec-0.2.0-x86_64.AppImage doctor`.
 
 ### Arch Linux (systemd)
 

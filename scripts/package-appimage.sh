@@ -4,7 +4,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 version=${1:-0.2.0-mejorado3}
+file_version=${2:-0.2.0}
 case "$version" in ''|*[!0-9A-Za-z.+~-]*) echo 'Invalid AppImage version' >&2; exit 2;; esac
+case "$file_version" in ''|*[!0-9A-Za-z.+~-]*) echo 'Invalid AppImage file version' >&2; exit 2;; esac
 for tool in install sed sha256sum; do
     command -v "$tool" >/dev/null || { echo "Missing required tool: $tool" >&2; exit 2; }
 done
@@ -78,7 +80,7 @@ install -m 644 LICENSE UPSTREAM.md README.md RELEASE-NOTES.md "$appdir/usr/share
 
 # appimagetool needs an x86_64 runtime and no AppStream catalogue.
 outdir="$PWD/dist"
-out="$outdir/open-parsec-${version}-x86_64.AppImage"
+out="$outdir/open-parsec-${file_version}-x86_64.AppImage"
 mkdir -p "$outdir"
 if [ ! -e /dev/fuse ]; then
     APPIMAGE_EXTRACT_AND_RUN=1
@@ -86,5 +88,5 @@ if [ ! -e /dev/fuse ]; then
 fi
 ARCH=x86_64 "$tool" --no-appstream "$appdir" "$out"
 chmod 755 "$out"
-(cd "$outdir" && sha256sum "open-parsec-${version}-x86_64.AppImage" > "open-parsec-${version}-x86_64.AppImage.sha256")
-printf 'AppImage: dist/open-parsec-%s-x86_64.AppImage\n' "$version"
+(cd "$outdir" && sha256sum "open-parsec-${file_version}-x86_64.AppImage" > "open-parsec-${file_version}-x86_64.AppImage.sha256")
+printf 'AppImage: dist/open-parsec-%s-x86_64.AppImage\n' "$file_version"

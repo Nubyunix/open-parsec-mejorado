@@ -4,28 +4,28 @@ Open Parsec mejorado se instala con systemd (Ubuntu 24.04-26.x, Arch Linux) o ru
 
 ## AppImage (amd64)
 
-1. Descarga `open-parsec-0.2.0-mejorado3-x86_64.AppImage` y su `.sha256` desde la pagina de Releases.
+1. Descarga `open-parsec-0.2.0-x86_64.AppImage` y su `.sha256` desde la pagina de Releases.
 2. Verifica y ejecuta desde una terminal:
 
 ```sh
-sha256sum -c open-parsec-0.2.0-mejorado3-x86_64.AppImage.sha256
-chmod +x open-parsec-0.2.0-mejorado3-x86_64.AppImage
-./open-parsec-0.2.0-mejorado3-x86_64.AppImage --install
+sha256sum -c open-parsec-0.2.0-x86_64.AppImage.sha256
+chmod +x open-parsec-0.2.0-x86_64.AppImage
+./open-parsec-0.2.0-x86_64.AppImage --install
 sudo open-parsec-login --install
 python3 /opt/open-parsec/scripts/setup-desktop.py
 ```
 
 La AppImage incluye los binarios del host, la interfaz GTK, los helpers y el instalador de la integracion del sistema. Al ejecutarla sin argumentos abre la interfaz; si el host todavia no esta instalado, pide permisos de administrador e instala la misma integracion que el archivo `.tar.gz` (systemd o runit, polkit, polkit rule, lanzador y autostart). `--install` hace esa instalacion o actualizacion de forma explicita; `--uninstall` quita los archivos del programa y la integracion del servicio pero conserva `/etc/openparsec` y `~/.config/openparsec`.
 
-Usa la Python 3 con GTK 3/PyGObject y `libayatana-appindicator3` de la distribucion (Ubuntu: `python3-gi gir1.2-gtk-3.0 libayatana-appindicator3-1`; Arch: `python-gobject gtk3 libayatana-appindicator`; Void: `python3-gobject gtk+3 libayatana-appindicator`). La linea de comandos tambien se puede usar desde la AppImage, por ejemplo `./open-parsec-0.2.0-mejorado3-x86_64.AppImage doctor` o `--version`. En systemd, habilita el helper de sesion con `systemctl --user daemon-reload && systemctl --user enable --now open-parsec-session.service`; en runit, `setup-desktop.py` crea el autostart XDG de `open-parsecd session` (y muestra la linea `spawn-at-startup` equivalente para niri).
+Usa la Python 3 con GTK 3/PyGObject y `libayatana-appindicator3` de la distribucion (Ubuntu: `python3-gi gir1.2-gtk-3.0 libayatana-appindicator3-1`; Arch: `python-gobject gtk3 libayatana-appindicator`; Void: `python3-gobject gtk+3 libayatana-appindicator`). La linea de comandos tambien se puede usar desde la AppImage, por ejemplo `./open-parsec-0.2.0-x86_64.AppImage doctor` o `--version`. En systemd, habilita el helper de sesion con `systemctl --user daemon-reload && systemctl --user enable --now open-parsec-session.service`; en runit, `setup-desktop.py` crea el autostart XDG de `open-parsecd session` (y muestra la linea `spawn-at-startup` equivalente para niri).
 
 ## Paquete `.deb` (Ubuntu 24.04-26.x, amd64)
 
-Descarga `open-parsec_0.2.0-mejorado3_amd64.deb` y su `.sha256` desde Releases:
+Descarga `open-parsec_0.2.0_amd64.deb` y su `.sha256` desde Releases:
 
 ```sh
-sha256sum -c open-parsec_0.2.0-mejorado3_amd64.deb.sha256
-sudo apt install ./open-parsec_0.2.0-mejorado3_amd64.deb
+sha256sum -c open-parsec_0.2.0_amd64.deb.sha256
+sudo apt install ./open-parsec_0.2.0_amd64.deb
 sudo open-parsec-login --install
 systemctl --user daemon-reload && systemctl --user enable --now open-parsec-session.service
 python3 /opt/open-parsec/scripts/setup-desktop.py
@@ -72,11 +72,11 @@ Tambien podes usar `./install.sh` desde el `.tar.gz` (en musl reconstruye con `c
 
 ## Archivo `.tar.gz`
 
-Descarga `open-parsec-0.2.0-mejorado3-linux-x86_64.tar.gz` y su `.sha256` desde Releases, verifica y extrae:
+Descarga `open-parsec-0.2.0-linux-x86_64.tar.gz` y su `.sha256` desde Releases, verifica y extrae:
 
 ```sh
-sha256sum -c open-parsec-0.2.0-mejorado3-linux-x86_64.tar.gz.sha256
-tar -xzf open-parsec-0.2.0-mejorado3-linux-x86_64.tar.gz
+sha256sum -c open-parsec-0.2.0-linux-x86_64.tar.gz.sha256
+tar -xzf open-parsec-0.2.0-linux-x86_64.tar.gz
 cd open-parsec-0.2.0-mejorado3
 ./install.sh
 ```
@@ -130,4 +130,4 @@ rm -f ~/.config/autostart/org.openparsec.Desktop.desktop
 
 El script desinstala el servicio en systemd o runit y quita los archivos del programa, pero conserva `/etc/openparsec` y `~/.config/openparsec`. Si usaste un paquete de la distribucion, desinstalalo con `sudo apt remove open-parsec`, `sudo pacman -R open-parsec` o `sudo xbps-remove open-parsec`; el paquete tambien limpia su integracion y conserva la configuracion. Borra `/etc/openparsec` y `~/.config/openparsec` por separado solo si queres eliminar ajustes y el token de sesion local. Desinstalar no revoca la sesion de Parsec en forma remota.
 
-Para una instalacion por AppImage, `./open-parsec-0.2.0-mejorado3-x86_64.AppImage --uninstall` quita los archivos del programa y la integracion del servicio conservando la misma configuracion y tokens.
+Para una instalacion por AppImage, `./open-parsec-0.2.0-x86_64.AppImage --uninstall` quita los archivos del programa y la integracion del servicio conservando la misma configuracion y tokens.
