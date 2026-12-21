@@ -91,20 +91,28 @@ if [ "$init" = systemd ]; then
     install -m 644 packaging/openparsec/open-parsec-session.service /etc/systemd/user/
     if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
         systemctl daemon-reload
+        # Hosting follows the Open Parsec window; never start it at boot.
+        systemctl disable open-parsecd.service >/dev/null 2>&1 || true
     fi
 else
     install -d /etc/sv/open-parsecd/log /var/log/open-parsecd
     chmod 755 /var/log/open-parsecd
     install -m 755 packaging/openparsec/runit/open-parsecd/run /etc/sv/open-parsecd/run
     install -m 755 packaging/openparsec/runit/open-parsecd/log/run /etc/sv/open-parsecd/log/run
+    install -m 644 /dev/null /etc/sv/open-parsecd/down
     if [ -d /run/runit ]; then
         ln -sfn /run/runit/supervise.open-parsecd /etc/sv/open-parsecd/supervise
         ln -sfn /run/runit/supervise.open-parsecd-log /etc/sv/open-parsecd/log/supervise
     fi
+    if [ -d /var/service ]; then
+        ln -sfn /etc/sv/open-parsecd /var/service/open-parsecd
+    elif [ -d /etc/runit/runsvdir/current ]; then
+        ln -sfn /etc/sv/open-parsecd /etc/runit/runsvdir/current/open-parsecd
+    fi
 fi
 printf 'Installed. Hosting has not started. Sign in: sudo open-parsec-login --install\n'
 if [ "$init" = systemd ]; then
-    printf 'Then, in the user terminal: systemctl --user daemon-reload && systemctl --user enable --now open-parsec-session.service\n'
+    printf 'The host starts when Open Parsec opens and stops when it closes.\n'
 else
-    printf 'Session helper autostart: python3 /opt/open-parsec/scripts/setup-desktop.py\n'
+    printf 'The runit service is supervised in the down state; Open Parsec starts it while open.\n'
 fi

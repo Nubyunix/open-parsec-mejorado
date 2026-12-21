@@ -57,12 +57,12 @@ post_install() {
     update_caches
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload >/dev/null 2>&1 || true
-        systemctl enable open-parsecd.service >/dev/null 2>&1 || true
+        # Hosting follows the Open Parsec window; never start it at boot.
+        systemctl disable open-parsecd.service >/dev/null 2>&1 || true
     fi
     echo "Open Parsec installed. Finish setup in your desktop session:"
     echo "  sudo open-parsec-login --install"
-    echo "  systemctl --user daemon-reload && systemctl --user enable --now open-parsec-session.service"
-    echo "  python3 /opt/open-parsec/scripts/setup-desktop.py"
+    echo "  Then open Open Parsec from the application menu; the host starts with the window and stops when it closes."
 }
 
 post_upgrade() {
@@ -70,7 +70,7 @@ post_upgrade() {
     update_caches
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload >/dev/null 2>&1 || true
-        systemctl enable open-parsecd.service >/dev/null 2>&1 || true
+        systemctl disable open-parsecd.service >/dev/null 2>&1 || true
         if systemctl is-active --quiet open-parsecd.service; then
             systemctl try-restart open-parsecd.service >/dev/null 2>&1 || true
         fi

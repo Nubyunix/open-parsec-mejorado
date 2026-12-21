@@ -86,6 +86,37 @@ def save(directory, value):
     atomic(directory / "settings.env", environment(config))
     return config
 
+def screen_modes_checked(modes):
+    clean = {}
+    for key, value in modes.items():
+        if not isinstance(key, str) or not isinstance(value, str):
+            raise ValueError("Screen modes must map connector names to mode ids")
+        if not (0 < len(key) <= 64 and all(ch.isprintable() and not ch.isspace() for ch in key)):
+            raise ValueError("Invalid connector name")
+        if not (0 < len(value) <= 160 and all(ch.isprintable() for ch in value)):
+            raise ValueError("Invalid mode id")
+        clean[key] = value
+    return clean
+
+def load_screen_modes(directory):
+    """Last screen modes chosen in the app; never written to the desktop's own config."""
+    path = directory / "display-modes.json"
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError, UnicodeDecodeError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    try:
+        return screen_modes_checked(data)
+    except ValueError:
+        return {}
+
+def save_screen_modes(directory, modes):
+    clean = screen_modes_checked(modes)
+    atomic(directory / "display-modes.json", json.dumps(clean, indent=2, sort_keys=True) + "\n")
+    return clean
+
 def run(argv, timeout=8):
     try:
         p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, check=False)
@@ -125,7 +156,7 @@ def service_status():
 def doctor(check_network=False):
     try: probe = run([binary("open-parsec-probe")], 12)
     except OSError as e: probe = {"ok":False,"error":str(e)}
-    return {"version":"0.2.0-mejorado3","session":os.getenv("XDG_SESSION_TYPE","unknown"),
+    return {"version":"0.2.0-mejorado4","session":os.getenv("XDG_SESSION_TYPE","unknown"),
         "desktop":os.getenv("XDG_CURRENT_DESKTOP","unknown"),
         "nvidia":run(["nvidia-smi","--query-gpu=name,driver_version,pci.bus_id","--format=csv,noheader"]),
         "probe":probe, "service":service_status(),

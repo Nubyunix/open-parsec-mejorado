@@ -64,6 +64,16 @@ case "$init" in systemd|runit|none) ;; *)
     ;;
 esac
 
+systemd_was_active=0
+runit_was_active=0
+if [ "$ROOT" = / ]; then
+    if [ "$init" = systemd ] && command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+        if systemctl is-active --quiet open-parsecd.service 2>/dev/null; then systemd_was_active=1; fi
+    elif [ "$init" = runit ] && command -v sv >/dev/null 2>&1; then
+        case "$(sv status open-parsecd 2>/dev/null || true)" in run:*) runit_was_active=1 ;; esac
+    fi
+fi
+
 install -d \
     "$(dest /opt/open-parsec/bin)" \
     "$(dest /opt/open-parsec/apps/control/assets)" \
@@ -147,13 +157,15 @@ elif [ "$init" = runit ]; then
     chmod 755 "$(dest /var/log/open-parsecd)"
     install -m 755 "$APPDIR/etc/sv/open-parsecd/run" "$(dest /etc/sv/open-parsecd/run)"
     install -m 755 "$APPDIR/etc/sv/open-parsecd/log/run" "$(dest /etc/sv/open-parsecd/log/run)"
+    install -m 644 /dev/null "$(dest /etc/sv/open-parsecd/down)"
 fi
 
 if [ "$ROOT" = / ]; then
     if [ "$init" = systemd ] && command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
         systemctl daemon-reload >/dev/null 2>&1 || true
-        systemctl enable open-parsecd.service >/dev/null 2>&1 || true
-        if systemctl is-active --quiet open-parsecd.service; then
+        # Hosting follows the Open Parsec window; never start it at boot.
+        systemctl disable open-parsecd.service >/dev/null 2>&1 || true
+        if [ "$systemd_was_active" = 1 ]; then
             systemctl try-restart open-parsecd.service >/dev/null 2>&1 || true
         fi
     elif [ "$init" = runit ] && command -v sv >/dev/null 2>&1; then
@@ -161,25 +173,17 @@ if [ "$ROOT" = / ]; then
             ln -sfn /run/runit/supervise.open-parsecd /etc/sv/open-parsecd/supervise
             ln -sfn /run/runit/supervise.open-parsecd-log /etc/sv/open-parsecd/log/supervise
         fi
-        mkdir -p /var/service
-        ln -sfn /etc/sv/open-parsecd /var/service/open-parsecd
-        # runsvdir scans /var/service every few seconds; wait for it so the
-        # reported install result reflects a service that actually started.
-        attempts=0
-        while [ "$attempts" -lt 12 ]; do
-            state=$(sv status open-parsecd 2>&1) || true
-            case "$state" in
-                run:*)
-                    sv restart open-parsecd >/dev/null 2>&1 || true
-                    break
-                    ;;
-            esac
-            if sv up open-parsecd >/dev/null 2>&1; then
-                break
-            fi
-            attempts=$((attempts + 1))
-            sleep 1
-        done
+        if [ -d /var/service ] || [ ! -d /etc/runit/runsvdir/current ]; then
+            mkdir -p /var/service
+            ln -sfn /etc/sv/open-parsecd /var/service/open-parsecd
+        else
+            ln -sfn /etc/sv/open-parsecd /etc/runit/runsvdir/current/open-parsecd
+        fi
+        # The down file keeps runsv from starting the host at boot. Only an
+        # already running service is restarted, and only during an upgrade.
+        if [ "$runit_was_active" = 1 ]; then
+            sv restart open-parsecd >/dev/null 2>&1 || true
+        fi
     elif [ "$init" = none ]; then
         echo 'openparsec-install: no supported service manager detected; files were installed only' >&2
     fi
@@ -193,9 +197,5 @@ fi
 
 echo 'Open Parsec installed in /opt/open-parsec.'
 echo 'Sign in to Parsec: sudo open-parsec-login --install'
-if [ "$init" = systemd ]; then
-    echo 'Session helper: systemctl --user daemon-reload && systemctl --user enable --now open-parsec-session.service'
-    echo 'Desktop autostart: python3 /opt/open-parsec/scripts/setup-desktop.py'
-else
-    echo 'Session helper and desktop autostart: python3 /opt/open-parsec/scripts/setup-desktop.py'
-fi
+echo 'Open Open Parsec from the application menu to start hosting.'
+echo 'The host runs only while the window is open and stops when it is closed.'

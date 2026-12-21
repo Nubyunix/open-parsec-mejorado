@@ -11,7 +11,8 @@ if [ -d /run/systemd/system ]; then
     if command -v systemctl >/dev/null 2>&1; then systemctl daemon-reload >/dev/null 2>&1 || true; fi
 elif command -v sv >/dev/null 2>&1; then
     sv down open-parsecd >/dev/null 2>&1 || true
-    rm -f /var/service/open-parsecd
+    rm -f /var/service/open-parsecd /etc/runit/runsvdir/current/open-parsecd \
+          /etc/runit/runsvdir/default/open-parsecd
     rm -rf /etc/sv/open-parsecd /var/log/open-parsecd
 fi
 
@@ -37,10 +38,4 @@ if [ -n "$owner_uid" ]; then
 fi
 
 printf 'Application removed. /etc/openparsec was preserved.\n'
-if [ -d /run/systemd/system ]; then
-    printf 'In your user session, stop the helper and remove its startup entry:\n'
-    printf 'systemctl --user disable --now open-parsec-session.service\n'
-    printf 'rm -f ~/.config/autostart/org.openparsec.Desktop.desktop\n'
-else
-    printf 'Settings and saved configuration remain in ~/.config/openparsec and /etc/openparsec.\n'
-fi
+printf 'Settings and saved configuration remain in ~/.config/openparsec and /etc/openparsec.\n'

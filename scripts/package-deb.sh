@@ -3,7 +3,7 @@
 # Usage: scripts/package-deb.sh [version]   (binaries must already exist in bin/)
 set -eu
 cd "$(dirname "$0")/.."
-version=${1:-0.2.0-mejorado3}
+version=${1:-0.2.0-mejorado4}
 file_version=${2:-0.2.0}
 case "$version" in ''|*[!0-9A-Za-z.+~-]*) echo 'Invalid package version' >&2; exit 2;; esac
 for tool in dpkg-deb install strip md5sum; do
@@ -128,22 +128,17 @@ PY
     fi
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload >/dev/null 2>&1 || true
-        if [ -x /usr/libexec/openparsec-service ]; then
-            /usr/libexec/openparsec-service enable >/dev/null 2>&1 || true
-            if [ -n "${2:-}" ] && /usr/libexec/openparsec-service status >/dev/null 2>&1; then
-                /usr/libexec/openparsec-service restart >/dev/null 2>&1 || true
-            fi
-        else
-            systemctl enable open-parsecd.service >/dev/null 2>&1 || true
-            if [ -n "${2:-}" ]; then systemctl try-restart open-parsecd.service >/dev/null 2>&1 || true; fi
+        # Hosting follows the Open Parsec window; never start it at boot.
+        systemctl disable open-parsecd.service >/dev/null 2>&1 || true
+        if [ -n "${2:-}" ] && systemctl is-active --quiet open-parsecd.service; then
+            systemctl try-restart open-parsecd.service >/dev/null 2>&1 || true
         fi
     fi
 
     if [ -z "${2:-}" ]; then
         echo "Open Parsec instalado. Para terminar en tu sesion de escritorio:"
         echo "  1) sudo open-parsec-login --install"
-        echo "  2) systemctl --user daemon-reload && systemctl --user enable --now open-parsec-session.service"
-        echo "  3) python3 /opt/open-parsec/scripts/setup-desktop.py"
+        echo "  2) Abri Open Parsec desde el menu: el host inicia al abrir la ventana y se detiene al cerrarla."
     fi
 fi
 EOF

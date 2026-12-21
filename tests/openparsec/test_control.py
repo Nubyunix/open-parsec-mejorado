@@ -34,6 +34,20 @@ class ConfigTests(unittest.TestCase):
     def test_auto_does_not_force_nvenc(self):
         self.assertEqual(c.DEFAULT['encoder'], 'auto')
         self.assertNotIn('--encoder', c.environment(c.DEFAULT))
+    def test_screen_modes_roundtrip_is_private_and_ignores_invalid_entries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            saved = c.save_screen_modes(directory, {'HDMI-A-1': '1920x1080@60.000', 'DP-1': '2560x1440@165.003'})
+            self.assertEqual(c.load_screen_modes(directory), saved)
+            self.assertEqual((directory / 'display-modes.json').stat().st_mode & 0o777, 0o600)
+            (directory / 'display-modes.json').write_text('{"HDMI-A-1": 1, "DP-1": "ok\\nbad", "bad key": "x"}')
+            self.assertEqual(c.load_screen_modes(directory), {})
+            (directory / 'display-modes.json').write_text('not json')
+            self.assertEqual(c.load_screen_modes(directory), {})
+    def test_invalid_screen_modes_are_refused(self):
+        for value in [{'': 'x'}, {'HDMI-A-1': ''}, {'HDMI-A-1': 'bad\nid'}, {'bad key': 'x'}, {'HDMI-A-1': 3}]:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                c.save_screen_modes(Path('/tmp'), value)
 class WebTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.s=c.server(Path(self.temp.name),0,'12345678')

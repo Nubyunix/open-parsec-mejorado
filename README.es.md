@@ -7,7 +7,7 @@
 **Host de Parsec para Linux con captura DRM/Vulkan, codificación por hardware (NVENC) y soporte multi-distribución.**
 
 [![Licencia](https://img.shields.io/badge/licencia-MIT-8A2BE2?style=for-the-badge)](LICENSE)
-[![Versión](https://img.shields.io/badge/versión-0.2.0--mejorado3-8A2BE2?style=for-the-badge)](https://github.com/Nubyunix/open-parsec-mejorado/releases/tag/v0.2.0-mejorado3)
+[![Versión](https://img.shields.io/badge/versión-0.2.0--mejorado4-8A2BE2?style=for-the-badge)](https://github.com/Nubyunix/open-parsec-mejorado/releases/tag/v0.2.0-mejorado4)
 [![Plataformas](https://img.shields.io/badge/Ubuntu%20·%20Arch%20·%20Void-8A2BE2?style=for-the-badge)](#-instalación)
 [![Systemd / runit](https://img.shields.io/badge/systemd%20%2F%20runit-compatible-8A2BE2?style=for-the-badge)](#-instalación)
 
@@ -26,14 +26,15 @@
 - 🖥️ **Hosting en Linux** con captura DRM/Vulkan y codificación por hardware H.264/HEVC (NVENC).
 - 🎮 **Multi-pantalla**: dos streams independientes con FPS, bitrate y códec por monitor (`HDMI-A-1` / `HDMI-A-2`).
 - 🌿 **niri / Wayland** con salida dual y conmutación de modos compatible con GNOME/Mutter.
-- 🇪🇸 **Interfaz en español** (GTK 3) con panel de estado en vivo.
+- 🇪🇸 **Interfaz GTK 3** en inglés, español y francés con panel de estado en vivo.
 - 🔔 **Aprobación de invitados**: notificaciones con foto de perfil de Parsec y botones para aceptar o rechazar solicitudes.
 - 🔐 **Permisos sin contraseña** para el dueño local vía Polkit (regla `49-openparsec.rules`).
 - 🎛️ **Perfiles** de FPS, bitrate, códec y pantalla dual aplicables con un clic.
 - 📊 **Monitor en vivo**: carga NVENC, latencia de codificación, red y streams activos.
 - 🧩 **Empaquetado multi-distro**: `.deb`, AppImage, Arch Linux (PKGBUILD) y Void Linux (xbps-src).
-- ⚙️ **systemd y runit**: helper `openparsec-service` con estado, logs, inicio/parada y habilitación.
-- 🖱️ **Bandeja del sistema**: indicador que sigue activo con la ventana cerrada.
+- ⚙️ **systemd y runit**: helper `openparsec-service` con estado y logs; el host inicia al abrir Open Parsec y se detiene al cerrar la ventana, nunca al arrancar la PC.
+- 🖥️ **Modos de pantalla guardados**: el último modo confirmado por pantalla queda en `~/.config/openparsec/display-modes.json` y se restaura temporalmente al abrir, sin escribir jamás en la configuración de arranque del escritorio.
+- 🖱️ **Bandeja del sistema**: acceso rápido para mostrar la ventana, abrir Parsec, aplicar perfiles o salir (lo que detiene el host).
 - 🎥 **Códecs y límites**: techo H.264, selección H.264/HEVC y correcciones de NVENC/salida dual.
 - 📋 **Portapapeles** solo texto, propiedad del dueño, con degradación limpia fuera de systemd.
 
@@ -100,9 +101,9 @@ Descargá el `.deb` y su `.sha256` desde la [página de Releases](https://github
 sha256sum -c open-parsec_0.2.0_amd64.deb.sha256
 sudo apt install ./open-parsec_0.2.0_amd64.deb
 sudo open-parsec-login --install
-systemctl --user daemon-reload && systemctl --user enable --now open-parsec-session.service
-python3 /opt/open-parsec/scripts/setup-desktop.py
 ```
+
+Después abrí **Open Parsec** desde el menú de aplicaciones: el host inicia al abrir la ventana y se detiene al cerrarla. El servicio no queda habilitado al arranque y la instalación limpia los autostart antiguos.
 
 ### AppImage (x86_64)
 
@@ -113,12 +114,9 @@ sha256sum -c open-parsec-0.2.0-x86_64.AppImage.sha256
 chmod +x open-parsec-0.2.0-x86_64.AppImage
 ./open-parsec-0.2.0-x86_64.AppImage --install
 sudo open-parsec-login --install
-python3 /opt/open-parsec/scripts/setup-desktop.py
-# En systemd además:
-systemctl --user daemon-reload && systemctl --user enable --now open-parsec-session.service
 ```
 
-Después abrí la AppImage (o el lanzador **Open Parsec** del menú) para usar la interfaz. La primera vez que se ejecuta sin instalación previa pide permisos de administrador e instala la integración del sistema (servicio `open-parsecd` en systemd o runit, regla polkit, lanzador y autostart). Para actualizar la integración, ejecutá de nuevo `--install`; para quitarla sin borrar configuración ni tokens, `--uninstall`. `--background` inicia solo el indicador y `--help` muestra los comandos disponibles.
+Después abrí la AppImage (o el lanzador **Open Parsec** del menú) para usar la interfaz. La primera vez que se ejecuta sin instalación previa pide permisos de administrador e instala la integración del sistema (servicio `open-parsecd` en systemd o runit, regla polkit y lanzador), dejando el servicio deshabilitado para el arranque. Para actualizar la integración, ejecutá de nuevo `--install`; para quitarla sin borrar configuración ni tokens, `--uninstall`. `--help` muestra los comandos disponibles. El host inicia con la ventana y se detiene al cerrarla.
 
 Requiere Python 3 con PyGObject/GTK 3 y `libayatana-appindicator3` del sistema:
 
@@ -138,20 +136,19 @@ El `PKGBUILD` está en [`packaging/arch/`](packaging/arch/) y compila el host de
 cd packaging/arch
 makepkg -si
 sudo open-parsec-login --install
-systemctl --user daemon-reload && systemctl --user enable --now open-parsec-session.service
-python3 /opt/open-parsec/scripts/setup-desktop.py
 ```
+
+Abrí **Open Parsec** desde el menú de aplicaciones para iniciar el host; cerrar la ventana detiene el servicio. El paquete deja la unidad deshabilitada para que no arranque con la PC.
 
 ### Void Linux (runit, glibc o musl)
 
-El template para `xbps-src` está en [`packaging/void/open-parsec/`](packaging/void/open-parsec/). Copialo a `void-packages/srcpkgs/open-parsec`, compilá con `./xbps-src pkg open-parsec` e instalá con `sudo xbps-install --repository=hostdir/binpkgs open-parsec`. El paquete habilita el servicio runit, crea `/etc/openparsec` y su regla polkit; después ejecutá como usuario:
+El template para `xbps-src` está en [`packaging/void/open-parsec/`](packaging/void/open-parsec/). Copialo a `void-packages/srcpkgs/open-parsec`, compilá con `./xbps-src pkg open-parsec` e instalá con `sudo xbps-install --repository=hostdir/binpkgs open-parsec`. El paquete enlaza el servicio runit con su archivo `down`, crea `/etc/openparsec` y su regla polkit; después ejecutá como usuario:
 
 ```sh
-python3 /opt/open-parsec/scripts/setup-desktop.py
 sudo open-parsec-login --install
 ```
 
-En runit no hay systemd de usuario: `setup-desktop.py` crea el autostart XDG de `open-parsecd session` (y en niri podés usar `spawn-at-startup "/opt/open-parsec/bin/open-parsecd" "session"`).
+Abrí **Open Parsec** desde el menú de aplicaciones para iniciar el host mientras la ventana esté abierta. El servicio runit queda supervisado en estado down y solo lo inicia la aplicación, así que no corre nada de fondo al arrancar la PC ni al iniciar sesión.
 
 ### Archivo `.tar.gz`
 
@@ -161,11 +158,11 @@ Descargá el archivo Linux x86_64 desde Releases, extraelo y ejecutá:
 ./install.sh
 ```
 
-El instalador guiado instala dependencias, pide iniciar sesión en Parsec y habilita el hosting automático más el indicador de bandeja. Los archivos de release incluyen binarios, así que no hace falta compilador en Ubuntu ni Arch; Void musl compila con Cargo porque los binarios incluidos son glibc. El instalador automático soporta Ubuntu 24.04–26.x, Arch Linux y Void Linux (systemd o runit); no modifica drivers de GPU ni la configuración de inicio de sesión.
+El instalador guiado instala dependencias, pide iniciar sesión en Parsec y deja lista la app y la regla polkit; el hosting arranca solo al abrir Open Parsec y se detiene al cerrarlo. Los archivos de release incluyen binarios, así que no hace falta compilador en Ubuntu ni Arch; Void musl compila con Cargo porque los binarios incluidos son glibc. El instalador automático soporta Ubuntu 24.04–26.x, Arch Linux y Void Linux (systemd o runit); no modifica drivers de GPU ni la configuración de inicio de sesión.
 
 Para verificación, compilación desde fuente, detalles de Arch/Void, solución de problemas y desinstalación, ver [Instalación](docs/INSTALL.md).
 
-Las acciones administrativas usan una terminal con `sudo`. Las credenciales quedan fuera del repositorio. Cerrar la ventana mantiene el indicador activo; salir de la interfaz deja el host corriendo.
+Las acciones administrativas usan una terminal con `sudo`. Las credenciales quedan fuera del repositorio. Cerrar la ventana (X), elegir **Salir** o enviar SIGTERM detiene el servicio de host y cierra la aplicación. El último modo de pantalla confirmado por conector se guarda en `~/.config/openparsec/display-modes.json` y se restaura temporalmente al abrir la app; la configuración de arranque nunca se modifica.
 
 ---
 
@@ -194,4 +191,4 @@ El logo de Open Parsec sin modificar proviene del proyecto iPadOS bajo GPL-3.0; 
 
 Este proyecto es independiente de Parsec/Unity y de los mantenedores del cliente iPadOS.
 
-Usá `python3 apps/control/desktop_app.py --background` para un lanzamiento solo de bandeja. Abrir el lanzador o elegir **Mostrar Open Parsec** revela la ventana.
+Abrir el lanzador de la aplicación inicia el host y muestra la ventana; elegir **Mostrar Open Parsec** en la bandeja vuelve a mostrar la ventana.

@@ -1,7 +1,7 @@
-"""Interface language: English by default, French on request.
+"""Interface language: English by default, Spanish or French on request.
 
-Strings are written in English in the code; FRENCH maps each one to its
-translation. The choice is kept in ~/.config/openparsec/ui.json.
+Strings are written in English in the code; SPANISH and FRENCH map each one to
+its translation. The choice is kept in ~/.config/openparsec/ui.json.
 """
 import json
 from pathlib import Path
@@ -141,7 +141,7 @@ FRENCH = {
     'Invalid or reserved profile name.': 'Nom de profil invalide ou réservé.',
     'Profile “{}” saved.': 'Profil « {} » enregistré.', 'Profile “{}” deleted.': 'Profil « {} » supprimé.',
     'Profile “{}” applied.': 'Profil « {} » appliqué.',
-    'Profile “{}”: screen modes changed.': 'Profil « {} » : modes des écrans changés.',
+    'Profile "{}": screen modes changed.': 'Profil « {} » : modes des écrans changés.',
     'Profile modes refused: {}': 'Modes du profil refusés : {}',
     'Gaming': 'Jeu', 'Desktop': 'Bureau', 'Weak connection': 'Connexion faible', 'Single screen': 'Un seul écran',
     # sessions
@@ -178,6 +178,15 @@ FRENCH = {
     # tray
     'Show Open Parsec': 'Afficher Open Parsec', 'Quit': 'Quitter',
     'Start the service': 'Démarrer le service', 'Stop the service': 'Arrêter le service',
+    'HOST CONTROL': 'CONTRÔLE DE L’HÔTE', 'HOST STATUS': 'ÉTAT DE L’HÔTE',
+    'The host runs only while this window is open.': 'L’hôte ne fonctionne que tant que cette fenêtre est ouverte.',
+    'Starting the host service...': 'Démarrage du service hôte…',
+    'Host service started.': 'Service hôte démarré.',
+    'No service manager found. The host service cannot be started.': 'Aucun gestionnaire de services trouvé. Impossible de démarrer le service hôte.',
+    'Could not start the service: {}': 'Impossible de démarrer le service : {}',
+    'Could not restore the saved screen modes: {}': 'Impossible de restaurer les modes d’écran enregistrés : {}',
+    'Restoring the last screen modes: {}.': 'Restauration des derniers modes d’écran : {}.',
+    'Profile screen modes are not available on this PC.': 'Les modes d’écran du profil ne sont pas disponibles sur ce PC.',
 }
 
 SPANISH = {
@@ -278,7 +287,7 @@ SPANISH = {
     'Invalid or reserved profile name.': 'Nombre de perfil inválido o reservado.',
     'Profile “{}” saved.': 'Perfil “{}” guardado.', 'Profile “{}” deleted.': 'Perfil “{}” borrado.',
     'Profile “{}” applied.': 'Perfil “{}” aplicado.',
-    'Profile “{}”: screen modes changed.': 'Perfil “{}”: modos de pantalla cambiados.',
+    'Profile "{}": screen modes changed.': 'Perfil “{}”: modos de pantalla cambiados.',
     'Profile modes refused: {}': 'Modos del perfil rechazados: {}',
     'Gaming': 'Juego', 'Desktop': 'Escritorio', 'Weak connection': 'Conexión débil', 'Single screen': 'Una sola pantalla',
     # sessions
@@ -315,4 +324,13 @@ SPANISH = {
     # tray
     'Show Open Parsec': 'Mostrar Open Parsec', 'Quit': 'Salir',
     'Start the service': 'Iniciar el servicio', 'Stop the service': 'Detener el servicio',
+    'HOST CONTROL': 'CONTROL DEL HOST', 'HOST STATUS': 'ESTADO DEL HOST',
+    'The host runs only while this window is open.': 'El host solo funciona mientras esta ventana está abierta.',
+    'Starting the host service...': 'Iniciando el servicio de host…',
+    'Host service started.': 'Servicio de host iniciado.',
+    'No service manager found. The host service cannot be started.': 'No se encontró un gestor de servicios. No se puede iniciar el servicio de host.',
+    'Could not start the service: {}': 'No se pudo iniciar el servicio: {}',
+    'Could not restore the saved screen modes: {}': 'No se pudieron restaurar los modos de pantalla guardados: {}',
+    'Restoring the last screen modes: {}.': 'Restaurando los últimos modos de pantalla: {}.',
+    'Profile screen modes are not available on this PC.': 'Los modos de pantalla del perfil no están disponibles en esta PC.',
 }

@@ -77,7 +77,7 @@ if [ "$check" = 1 ]; then
 fi
 
 [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || { echo 'Run from a terminal in your graphical desktop session.' >&2; exit 2; }
-printf '\nOpen Parsec setup\nDependencies, application launcher and automatic hosting will be installed.\nThe active local installer account can apply settings, change display modes and restart hosting without a password via polkit.\nDrivers, display modes and desktop automatic login are not changed.\n\n'
+printf '\nOpen Parsec setup\nDependencies, application launcher and window-managed hosting will be installed.\nThe host starts when Open Parsec opens and stops when it closes; it is not\nstarted at boot.\nThe active local installer account can apply settings, change display modes and restart hosting without a password via polkit.\nDrivers, display modes and desktop automatic login are not changed.\n\n'
 sudo -v
 
 case "$distro" in
@@ -132,22 +132,9 @@ sudo sh scripts/install-openparsec.sh
 
 if [ "$init" = systemd ]; then
     systemctl --user daemon-reload
-    systemctl --user enable open-parsec-session.service
-    systemctl --user restart open-parsec-session.service
 fi
 python3 /opt/open-parsec/scripts/setup-desktop.py
-if [ "$init" != systemd ]; then
-    # No user service manager on runit: start the session helper for this login.
-    if command -v setsid >/dev/null 2>&1; then
-        setsid /opt/open-parsec/bin/open-parsecd session </dev/null >/dev/null 2>&1 &
-    else
-        /opt/open-parsec/bin/open-parsecd session </dev/null >/dev/null 2>&1 &
-    fi
-fi
 
 printf '\nSign in to your Parsec account. Credentials are entered only in this terminal.\n'
 sudo /usr/bin/open-parsec-login --install
-sudo /usr/libexec/openparsec-service enable
-sudo /usr/libexec/openparsec-service start
-printf '\nSetup complete. Hosting starts at boot; the panel indicator starts at desktop login.\nFor unattended desktop access, enable automatic login in your desktop settings.\n'
-python3 /opt/open-parsec/apps/control/desktop_app.py --background >/dev/null 2>&1 &
+printf '\nSetup complete. Open Open Parsec from your application menu to start hosting.\nThe host runs only while the window is open and stops when you close it.\nFor unattended desktop access, enable automatic login in your desktop settings.\n'

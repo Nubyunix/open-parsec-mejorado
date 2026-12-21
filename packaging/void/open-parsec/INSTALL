@@ -48,33 +48,25 @@ PY
     fi
 
     if [ -d var/service ] || [ -d etc/runit/runsvdir/current ]; then
-        if [ "$UPDATE" = yes ]; then
-            if [ -e var/service/open-parsecd ] || [ -L var/service/open-parsecd ] || \
-               [ -e etc/runit/runsvdir/current/open-parsecd ] || [ -L etc/runit/runsvdir/current/open-parsecd ]; then
-                if command -v sv >/dev/null 2>&1; then
-                    sv restart open-parsecd >/dev/null 2>&1 || sv up open-parsecd >/dev/null 2>&1 || true
-                fi
-            fi
-        else
-            if [ -d var/service ]; then
-                ln -sfn /etc/sv/open-parsecd var/service/open-parsecd
-            elif [ -d etc/runit/runsvdir/current ]; then
-                ln -sfn /etc/sv/open-parsecd etc/runit/runsvdir/current/open-parsecd
-            fi
-            if command -v sv >/dev/null 2>&1; then
-                # runsvdir rescans /var/service every few seconds; wait so the
-                # install finishes with the service actually supervised.
-                attempts=0
-                while [ "$attempts" -lt 10 ]; do
-                    state=$(sv status open-parsecd 2>/dev/null || true)
-                    case "$state" in run:*) break ;; esac
-                    sv up open-parsecd >/dev/null 2>&1 || true
-                    state=$(sv status open-parsecd 2>/dev/null || true)
-                    case "$state" in run:*) break ;; esac
-                    attempts=$((attempts + 1))
-                    sleep 1
-                done
-            fi
+        mkdir -p etc/sv/open-parsecd
+        if [ ! -e etc/sv/open-parsecd/down ]; then
+            : > etc/sv/open-parsecd/down
+            chmod 644 etc/sv/open-parsecd/down
+        fi
+        was_running=no
+        if [ "$UPDATE" = yes ] && command -v sv >/dev/null 2>&1; then
+            state=$(sv status open-parsecd 2>/dev/null || true)
+            case "$state" in run:*) was_running=yes ;; esac
+        fi
+        if [ -d var/service ]; then
+            ln -sfn /etc/sv/open-parsecd var/service/open-parsecd
+        elif [ -d etc/runit/runsvdir/current ]; then
+            ln -sfn /etc/sv/open-parsecd etc/runit/runsvdir/current/open-parsecd
+        fi
+        # Only an already running service is restarted on upgrade. The down
+        # file keeps it off at boot; Open Parsec starts it while open.
+        if [ "$was_running" = yes ]; then
+            sv restart open-parsecd >/dev/null 2>&1 || true
         fi
     fi
     ;;

@@ -1,54 +1,42 @@
 #!/usr/bin/env python3
-"""Configure background startup for the current desktop user; no privileged changes."""
+"""Remove legacy background startup entries for the current desktop user.
+
+The host service now starts only when the Open Parsec window is opened and
+stops when it is closed. This script keeps old autostart launchers and the
+legacy user session unit from bringing anything up in the background.
+"""
 import os
 from pathlib import Path
 import shutil
 import subprocess
-import sys
 
 
 def has_systemd():
     return Path('/run/systemd/system').is_dir() and shutil.which('systemctl') is not None
 
 
-def write_autostart(directory, name, lines):
-    entry = directory / name
-    entry.write_text('\n'.join(lines) + '\n')
-    return entry
-
-
 def main():
     if os.getuid() == 0:
         raise SystemExit('Run as the desktop user, not root.')
-    source = Path('/usr/share/applications/org.openparsec.Desktop.desktop')
     directory = Path(os.environ.get('XDG_CONFIG_HOME', Path.home() / '.config')) / 'autostart'
-    directory.mkdir(parents=True, exist_ok=True)
-    lines = source.read_text().splitlines()
-    lines = [line + ' --background' if line.startswith('Exec=') else line for line in lines]
-    lines.append('X-GNOME-Autostart-enabled=true')
-    write_autostart(directory, source.name, lines)
-    if not has_systemd():
-        # On runit there is no user service manager, so the session helper is
-        # started from the desktop autostart directory instead.
-        write_autostart(directory, 'open-parsec-session.desktop', [
-            '[Desktop Entry]',
-            'Type=Application',
-            'Name=Open Parsec session helper',
-            'Exec=/opt/open-parsec/bin/open-parsecd session',
-            'Terminal=false',
-            'NoDisplay=true',
-            'X-GNOME-Autostart-enabled=true',
-        ])
+    removed = []
+    for name in ('org.openparsec.Desktop.desktop', 'open-parsec-session.desktop'):
+        entry = directory / name
+        if entry.exists() or entry.is_symlink():
+            entry.unlink(missing_ok=True)
+            removed.append(str(entry))
     # Remove development launchers so desktops use the installed entries.
     local = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share')) / 'applications'
-    for name in ['org.openparsec.Desktop.desktop', 'open-parsec.desktop']:
+    for name in ('org.openparsec.Desktop.desktop', 'open-parsec.desktop'):
         (local / name).unlink(missing_ok=True)
     if shutil.which('update-desktop-database') and local.exists():
         subprocess.run(['update-desktop-database', str(local)], check=False)
-    print('Background desktop startup configured.')
-    if not has_systemd():
-        print('Session helper autostart written to %s.' % (directory / 'open-parsec-session.desktop'))
-        print('On niri, also add to config.kdl: spawn-at-startup "/opt/open-parsec/bin/open-parsecd" "session"')
+    if has_systemd():
+        subprocess.run(['systemctl', '--user', 'disable', '--now', 'open-parsec-session.service'],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    print('Background startup disabled; the host starts only while Open Parsec is open.')
+    for path in removed:
+        print('Removed legacy autostart %s' % path)
 
 
 if __name__ == '__main__':

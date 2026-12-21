@@ -1,18 +1,19 @@
 # Open Parsec mejorado: notas de version
 
-## 0.2.0-mejorado3 (fork no oficial)
+## 0.2.0-mejorado4 (fork no oficial)
 
 Fork no oficial basado en Open Parsec 0.2.0 (ver `UPSTREAM.md` y `LICENSE`, MIT). Esta version agrega:
 
-- **AppImage x86_64** (`open-parsec-0.2.0-x86_64.AppImage`): incluye host, interfaz GTK, helpers e instalador de integracion; `--install`, `--uninstall`, `--background`, `--version`, `--help` y comandos CLI. Usa Python/GTK/AppIndicator del sistema.
-- **Arch Linux** (`packaging/arch/PKGBUILD` + `open-parsec.install`): compila con `cargo`/`rust`, instala unidades systemd en `/usr/lib/systemd`, crea la configuracion inicial y la regla polkit, y conserva `/etc/openparsec` al actualizar.
-- **Void Linux (glibc y musl)** (`packaging/void/open-parsec/`): template para `xbps-src` con `build_helper="rust"`, scripts runit `run`/`log/run` (svlogd en `/var/log/open-parsecd`), `INSTALL`/`REMOVE` de runtime con enlace en `/var/service` y regla polkit. El source tarball de la release evita dependencias circulares de checksum.
-- **Helper de servicio** `openparsec-service` (`/usr/libexec/openparsec-service`) con `status`, `enabled`, `enable`, `disable`, `start`, `stop`, `restart` y `logs [recent|journal] [lines]`; detecta systemd o runit.
-- **Interfaz y scripts adaptados a runit**: estado y logs del servicio, terminales alternativos (`xterm`, `alacritty`, `kitty`, `foot`, etc.), autostart XDG del helper de sesion (`open-parsecd session`) y degradacion del portapapeles cuando no hay systemd de usuario.
-- **Instalador multi-distro** `install.sh`: Ubuntu 24.04-26.x, Arch Linux y Void Linux, con deteccion de systemd/runit, dependencias por distribucion y compilacion local obligatoria en musl.
-- **Notificaciones de invitados y avatares**: aprobacion de invitados (`approve_guests`) con notificaciones y foto de perfil de Parsec, ademas de la interfaz en espanol, soporte niri/Wayland con conectores HDMI-A-1/HDMI-A-2 y correcciones de NVENC/salida dual ya presentes en mejorado2.
+- **Ciclo de vida ligado a la ventana**: el servicio `open-parsecd` y el helper de sesion se inician al abrir Open Parsec y se detienen al cerrarla (boton X, **Salir**, SIGTERM, SIGINT o SIGHUP). La instalacion no habilita ni inicia el servicio en el arranque, no crea autostart y limpia los autostart y la unidad heredados. En runit el servicio queda enlazado en `/var/service/open-parsecd` con el archivo `down` (supervisado pero detenido) y `openparsec-service start` lo inicia solo para la sesion abierta.
+- **Resoluciones recordadas y restauradas al abrir**: el ultimo modo confirmado de cada pantalla se guarda en `~/.config/openparsec/display-modes.json`. Al abrir la app se aplica como modo temporal del compositor (`ApplyMonitorsConfig` con metodo `TEMPORARY`) con confirmacion de 15 s; si se revierte o vence, se recuerda el modo anterior. Nunca se escriben modos persistentes ni se toca la configuracion de arranque del escritorio.
+- **Interfaz redisenada** (`apps/control/desktop_app.py`): tema oscuro con acentos violeta, barra lateral de navegacion, tarjetas de estado y rendimiento en vivo, pantallas con selector de modo y resoluciones personalizadas, perfiles, sesiones/invitados, visor de log con filtros y ajustes; traducciones completas en espanol y frances.
+- **Empaquetado multi-distro** para Ubuntu 24.04-26.x, Arch Linux y Void Linux (glibc o musl): paquete `.deb`, AppImage x86_64, `.tar.gz` binario, source tarball, `PKGBUILD` e instalador `xbps-src` con scripts runit y `openparsec-service` (systemd o runit).
+- **Helper `openparsec-service`**: `status`, `enabled`, `enable`, `disable`, `start`, `stop`, `restart` y `logs [recent|journal] [lines]`; en runit `disable` crea `down` y detiene, `enable` quita `down`, `start`/`restart` enlazan y activan el servicio.
+- **Login sin reinicio innecesario**: `open-parsec-login --install` guarda la sesion y solo reinicia el host si ya estaba activo; si esta detenido lo inicia la proxima apertura de Open Parsec.
+- **Base de mejorado2/3**: soporte niri/Wayland con conectores HDMI-A-1/HDMI-A-2, aprobacion de invitados con notificaciones y avatares, permisos de entrada, correcciones de NVENC y salida dual, y degradacion del portapapeles cuando no hay systemd de usuario.
+- **Sin modo `--background`**: abrir la app muestra la ventana e inicia el host; cerrarla lo detiene. El icono de bandeja existe mientras la aplicacion esta abierta.
 
-Artefactos de la release `v0.2.0-mejorado3`:
+Artefactos de la release `v0.2.0-mejorado4`:
 
 - `open-parsec_0.2.0_amd64.deb` + `.sha256`
 - `open-parsec-0.2.0-x86_64.AppImage` + `.sha256`

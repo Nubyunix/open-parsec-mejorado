@@ -5,7 +5,14 @@ set -eu
 SERVICE=open-parsecd
 UNIT=open-parsecd.service
 RUNIT_SV=/etc/sv/open-parsecd
-RUNIT_LINK=/var/service/open-parsecd
+# Void Linux exposes the active runsvdir through /var/service; other layouts
+# scan /etc/runit/runsvdir/current directly.
+if [ -d /var/service ] || [ ! -d /etc/runit/runsvdir/current ]; then
+    RUNIT_DIR=/var/service
+else
+    RUNIT_DIR=/etc/runit/runsvdir/current
+fi
+RUNIT_LINK=$RUNIT_DIR/open-parsecd
 LOG=/var/log/open-parsecd/current
 USAGE='usage: openparsec-service status|enabled|enable|disable|start|stop|restart|logs [recent|journal] [lines]'
 
@@ -25,8 +32,15 @@ need_root() {
     [ "$(id -u)" = 0 ] || { echo 'openparsec-service: run as root' >&2; exit 2; }
 }
 
+ensure_runit_down() {
+    [ -f "$RUNIT_SV/down" ] || : > "$RUNIT_SV/down"
+}
+
 link_runit() {
     [ -d "$RUNIT_SV" ] || { echo "openparsec-service: $RUNIT_SV is missing" >&2; exit 2; }
+    # The down file keeps runsv from starting the host at boot; the service is
+    # started only while the Open Parsec window is open.
+    ensure_runit_down
     if [ -d /run/runit ]; then
         ln -sfn /run/runit/supervise.open-parsecd "$RUNIT_SV/supervise"
         mkdir -p "$RUNIT_SV/log"
@@ -35,30 +49,36 @@ link_runit() {
     if [ -L "$RUNIT_LINK" ] && [ "$(readlink "$RUNIT_LINK" 2>/dev/null || true)" = "$RUNIT_SV" ]; then
         return 0
     fi
-    mkdir -p /var/service
+    mkdir -p "$RUNIT_DIR"
     ln -sfn "$RUNIT_SV" "$RUNIT_LINK"
 }
 
 # runsvdir notices new service links every few seconds. Wait for it before
-# asking sv to start or restart, so a fresh install or upgrade is reliable.
+# asking sv to start or restart, so a fresh install or window opening is reliable.
+# Mode 2 restarts a running service (or starts it if it was stopped); mode 0
+# leaves an already running service alone.
 runit_activate() {
-    want_restart=$1
+    mode=$1
     attempts=0
     while [ "$attempts" -lt 12 ]; do
         state=$(sv status "$SERVICE" 2>&1) || true
         case "$state" in
             run:*)
-                if [ "$want_restart" = 1 ]; then
+                if [ "$mode" = 1 ] || [ "$mode" = 2 ]; then
                     sv restart "$SERVICE"
                 else
                     sv up "$SERVICE" >/dev/null
                 fi
                 return 0
                 ;;
+            down:*|finish:*)
+                sv up "$SERVICE" >/dev/null 2>&1 || true
+                mode=0
+                ;;
+            *)
+                sv up "$SERVICE" >/dev/null 2>&1 || true
+                ;;
         esac
-        if sv up "$SERVICE" >/dev/null 2>&1; then
-            return 0
-        fi
         attempts=$((attempts + 1))
         sleep 1
     done
@@ -113,7 +133,7 @@ case "$verb" in
     enabled)
         case "$init" in
             systemd) systemctl is-enabled --quiet "$UNIT" ;;
-            runit) [ -L "$RUNIT_LINK" ] || [ -d "$RUNIT_LINK" ] ;;
+            runit) [ -L "$RUNIT_LINK" ] && [ ! -f "$RUNIT_SV/down" ] ;;
             *) exit 3 ;;
         esac
         ;;
@@ -121,7 +141,10 @@ case "$verb" in
         need_root
         case "$init" in
             systemd) systemctl enable "$UNIT" ;;
-            runit) link_runit ;;
+            runit)
+                link_runit
+                rm -f "$RUNIT_SV/down"
+                ;;
             *) exit 3 ;;
         esac
         ;;
@@ -130,8 +153,8 @@ case "$verb" in
         case "$init" in
             systemd) systemctl disable --now "$UNIT" ;;
             runit)
+                ensure_runit_down
                 sv down "$SERVICE" >/dev/null 2>&1 || true
-                rm -f "$RUNIT_LINK"
                 ;;
             *) exit 3 ;;
         esac
@@ -142,11 +165,11 @@ case "$verb" in
             systemd) systemctl "$verb" "$UNIT" ;;
             runit)
                 if [ "$verb" = stop ]; then
-                    sv down "$SERVICE"
+                    sv down "$SERVICE" >/dev/null 2>&1 || true
                 else
                     link_runit
                     if [ "$verb" = restart ]; then
-                        runit_activate 1
+                        runit_activate 2
                     else
                         runit_activate 0
                     fi

@@ -9,7 +9,7 @@ for as long as lowlatd keeps its signaling connection, which is what the
 daemon does on its own; a machine that has been off for a week logs in again.
 
     open-parsec-login                  # print the session line
-    sudo open-parsec-login --install   # write it to /etc/openparsec/session.env and restart the host
+    sudo open-parsec-login --install   # write it to /etc/openparsec/session.env and restart the host if it is running
     sudo open-parsec-login --logout    # revoke the session the host carries
 
 Installed as open-parsec-login from scripts/open-parsec-login.py.
@@ -125,19 +125,26 @@ def install(token):
         lines.append("KESSEL_SESSION=" + token)
     with open(ENV_FILE, "w") as handle:
         handle.write("\n".join(lines) + "\n")
-    restart_service()
+    return restart_service()
 
 
 def restart_service():
+    """Restart the host only if it is already running; never start it from here."""
     for helper in ("/usr/libexec/openparsec-service",
                    "/usr/local/libexec/openparsec-service"):
         if os.path.exists(helper):
+            probe = subprocess.run([helper, "status"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if probe.returncode != 0:
+                return False
             subprocess.run([helper, "restart"], check=True)
-            return
+            return True
     tool = shutil.which("systemctl")
     if tool:
+        probe = subprocess.run([tool, "is-active", "--quiet", UNIT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if probe.returncode != 0:
+            return False
         subprocess.run([tool, "restart", UNIT], check=True)
-        return
+        return True
     sys.exit("open-parsec-login: no service manager found (systemctl or openparsec-service)")
 
 
@@ -155,7 +162,7 @@ def need_root(what):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--install", action="store_true", help="write the session into %s and restart %s" % (ENV_FILE, UNIT))
+    parser.add_argument("--install", action="store_true", help="write the session into %s and restart %s only if it is running" % (ENV_FILE, UNIT))
     parser.add_argument("--logout", action="store_true", help="revoke the session %s carries" % ENV_FILE)
     args = parser.parse_args()
 
@@ -178,8 +185,11 @@ def main():
     name = account_name(token)
     print("open-parsec-login: logged in as %s, host peer %s" % (name or "?", session.get("host_peer_id", "?")))
     if args.install:
-        install(token)
-        print("open-parsec-login: written to %s, %s restarted" % (ENV_FILE, UNIT))
+        restarted = install(token)
+        if restarted:
+            print("open-parsec-login: written to %s, %s restarted" % (ENV_FILE, UNIT))
+        else:
+            print("open-parsec-login: written to %s, %s is not running (it will start with Open Parsec)" % (ENV_FILE, UNIT))
     else:
         print("KESSEL_SESSION=" + token)
 
