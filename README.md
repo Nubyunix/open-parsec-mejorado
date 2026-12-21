@@ -11,6 +11,8 @@
 [![Plataformas](https://img.shields.io/badge/Ubuntu%20·%20Arch%20·%20Void-8A2BE2?style=for-the-badge)](#-instalación)
 [![Systemd / runit](https://img.shields.io/badge/systemd%20%2F%20runit-compatible-8A2BE2?style=for-the-badge)](#-instalación)
 
+**🇪🇸 Español** · [🇬🇧 English](README.en.md)
+
 [Características](#-características) · [Capturas](#-capturas) · [Instalación](#-instalación) · [Desarrollo](#-desarrollo) · [Licencia](#-licencia-y-atribución)
 
 </div>
