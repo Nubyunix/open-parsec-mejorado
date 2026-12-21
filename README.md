@@ -2,58 +2,58 @@
 
 <img src="apps/control/assets/openparsec.png" alt="Open Parsec" width="140">
 
-# Open Parsec para Linux
+# Open Parsec for Linux
 
-**Host de Parsec para Linux con captura DRM/Vulkan, codificación por hardware (NVENC) y soporte multi-distribución.**
+**A Parsec host for Linux with DRM/Vulkan capture, hardware encoding (NVENC) and multi-distro packaging.**
 
-[![Licencia](https://img.shields.io/badge/licencia-MIT-8A2BE2?style=for-the-badge)](LICENSE)
-[![Versión](https://img.shields.io/badge/versión-0.2.0--mejorado3-8A2BE2?style=for-the-badge)](https://github.com/Nubyunix/open-parsec-mejorado/releases/tag/v0.2.0-mejorado3)
-[![Plataformas](https://img.shields.io/badge/Ubuntu%20·%20Arch%20·%20Void-8A2BE2?style=for-the-badge)](#-instalación)
-[![Systemd / runit](https://img.shields.io/badge/systemd%20%2F%20runit-compatible-8A2BE2?style=for-the-badge)](#-instalación)
+[![License](https://img.shields.io/badge/license-MIT-8A2BE2?style=for-the-badge)](LICENSE)
+[![Version](https://img.shields.io/badge/version-0.2.0--mejorado3-8A2BE2?style=for-the-badge)](https://github.com/Nubyunix/open-parsec-mejorado/releases/tag/v0.2.0-mejorado3)
+[![Platforms](https://img.shields.io/badge/Ubuntu%20·%20Arch%20·%20Void-8A2BE2?style=for-the-badge)](#-installation)
+[![systemd / runit](https://img.shields.io/badge/systemd%20%2F%20runit-compatible-8A2BE2?style=for-the-badge)](#-installation)
 
-[![English](https://img.shields.io/badge/English-8A2BE2?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2MCAzMCI%2BPHJlY3Qgd2lkdGg9IjYwIiBoZWlnaHQ9IjMwIiBmaWxsPSIjMDEyMTY5Ii8%2BPHBhdGggZD0iTTAgMGw2MCAzMG0wLTMwTDAgMzAiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI2Ii8%2BPHBhdGggZD0iTTAgMGw2MCAzMG0wLTMwTDAgMzAiIHN0cm9rZT0iI0M4MTAyRSIgc3Ryb2tlLXdpZHRoPSIyIi8%2BPHBhdGggZD0iTTMwIDB2MzBNMCAxNWg2MCIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjEwIi8%2BPHBhdGggZD0iTTMwIDB2MzBNMCAxNWg2MCIgc3Ryb2tlPSIjQzgxMDJFIiBzdHJva2Utd2lkdGg9IjYiLz48L3N2Zz4%3D)](README.en.md) [![Español](https://img.shields.io/badge/Espa%C3%B1ol-8A2BE2?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2MCA0MCI%2BPHJlY3Qgd2lkdGg9IjYwIiBoZWlnaHQ9IjQwIiBmaWxsPSIjQUExNTFCIi8%2BPHJlY3QgeT0iMTAiIHdpZHRoPSI2MCIgaGVpZ2h0PSIyMCIgZmlsbD0iI0YxQkYwMCIvPjwvc3ZnPg%3D%3D)](README.md)
+[![English](https://img.shields.io/badge/English-8A2BE2?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2MCAzMCI%2BPHJlY3Qgd2lkdGg9IjYwIiBoZWlnaHQ9IjMwIiBmaWxsPSIjMDEyMTY5Ii8%2BPHBhdGggZD0iTTAgMGw2MCAzMG0wLTMwTDAgMzAiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI2Ii8%2BPHBhdGggZD0iTTAgMGw2MCAzMG0wLTMwTDAgMzAiIHN0cm9rZT0iI0M4MTAyRSIgc3Ryb2tlLXdpZHRoPSIyIi8%2BPHBhdGggZD0iTTMwIDB2MzBNMCAxNWg2MCIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjEwIi8%2BPHBhdGggZD0iTTMwIDB2MzBNMCAxNWg2MCIgc3Ryb2tlPSIjQzgxMDJFIiBzdHJva2Utd2lkdGg9IjYiLz48L3N2Zz4%3D)](README.md) [![Español](https://img.shields.io/badge/Espa%C3%B1ol-8A2BE2?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2MCA0MCI%2BPHJlY3Qgd2lkdGg9IjYwIiBoZWlnaHQ9IjQwIiBmaWxsPSIjQUExNTFCIi8%2BPHJlY3QgeT0iMTAiIHdpZHRoPSI2MCIgaGVpZ2h0PSIyMCIgZmlsbD0iI0YxQkYwMCIvPjwvc3ZnPg%3D%3D)](README.es.md)
 
-[Características](#-características) · [Capturas](#-capturas) · [Instalación](#-instalación) · [Desarrollo](#-desarrollo) · [Licencia](#-licencia-y-atribución)
+[Features](#-features) · [Screenshots](#-screenshots) · [Installation](#-installation) · [Development](#-development) · [License](#-license-and-attribution)
 
 </div>
 
-> **Fork no oficial.** Basado en Open Parsec 0.2.0 de [cottarts/Open-Parsec-for-Linux](https://github.com/cottarts/Open-Parsec-for-Linux), a su vez basado en [Lowlat](https://github.com/nomi-san/lowlat). Licencia MIT: ver [`LICENSE`](LICENSE) y [`UPSTREAM.md`](UPSTREAM.md).
+> **Unofficial fork.** Based on Open Parsec 0.2.0 from [cottarts/Open-Parsec-for-Linux](https://github.com/cottarts/Open-Parsec-for-Linux), itself based on [Lowlat](https://github.com/nomi-san/lowlat). MIT license: see [`LICENSE`](LICENSE) and [`UPSTREAM.md`](UPSTREAM.md).
 
 ---
 
-## ✨ Características
+## ✨ Features
 
-- 🖥️ **Hosting en Linux** con captura DRM/Vulkan y codificación por hardware H.264/HEVC (NVENC).
-- 🎮 **Multi-pantalla**: dos streams independientes con FPS, bitrate y códec por monitor (`HDMI-A-1` / `HDMI-A-2`).
-- 🌿 **niri / Wayland** con salida dual y conmutación de modos compatible con GNOME/Mutter.
-- 🇪🇸 **Interfaz en español** (GTK 3) con panel de estado en vivo.
-- 🔔 **Aprobación de invitados**: notificaciones con foto de perfil de Parsec y botones para aceptar o rechazar solicitudes.
-- 🔐 **Permisos sin contraseña** para el dueño local vía Polkit (regla `49-openparsec.rules`).
-- 🎛️ **Perfiles** de FPS, bitrate, códec y pantalla dual aplicables con un clic.
-- 📊 **Monitor en vivo**: carga NVENC, latencia de codificación, red y streams activos.
-- 🧩 **Empaquetado multi-distro**: `.deb`, AppImage, Arch Linux (PKGBUILD) y Void Linux (xbps-src).
-- ⚙️ **systemd y runit**: helper `openparsec-service` con estado, logs, inicio/parada y habilitación.
-- 🖱️ **Bandeja del sistema**: indicador que sigue activo con la ventana cerrada.
-- 🎥 **Códecs y límites**: techo H.264, selección H.264/HEVC y correcciones de NVENC/salida dual.
-- 📋 **Portapapeles** solo texto, propiedad del dueño, con degradación limpia fuera de systemd.
+- 🖥️ **Linux hosting** with DRM/Vulkan capture and hardware H.264/HEVC encoding (NVENC).
+- 🎮 **Multi-display**: two independent streams with per-monitor FPS, bitrate and codec (`HDMI-A-1` / `HDMI-A-2`).
+- 🌿 **niri / Wayland** with dual output and mode switching compatible with GNOME/Mutter.
+- 🇪🇸 **Spanish UI** (GTK 3) with a live status panel.
+- 🔔 **Guest approval**: notifications with the Parsec profile picture and buttons to accept or reject requests.
+- 🔐 **Password-free permissions** for the local owner via Polkit (rule `49-openparsec.rules`).
+- 🎛️ **Profiles** for FPS, bitrate, codec and dual-screen setups applied in one click.
+- 📊 **Live monitor**: NVENC load, encoding latency, network and active streams.
+- 🧩 **Multi-distro packaging**: `.deb`, AppImage, Arch Linux (PKGBUILD) and Void Linux (xbps-src).
+- ⚙️ **systemd and runit**: `openparsec-service` helper for status, logs, start/stop and enable/disable.
+- 🖱️ **System tray**: an indicator that stays active after the window is closed.
+- 🎥 **Codecs and limits**: H.264 ceiling, H.264/HEVC selection and NVENC/dual-output fixes.
+- 📋 **Clipboard** text-only, owner-only, with clean fallback outside systemd.
 
-Los hosts usan los servicios de Parsec. Otras PCs, amigos y conexiones salientes siguen disponibles en el cliente oficial de Parsec. Captura por PipeWire, AV1 e iconos especiales de DING no están soportados en esta versión.
+Hosts use Parsec services. Other computers, friends and outgoing connections remain available in the official Parsec client. PipeWire capture, AV1 and special DING icons are not supported in this version.
 
 ---
 
-## 📸 Capturas
+## 📸 Screenshots
 
-> Interfaz GTK 3 en español sobre niri/Wayland con dos monitores (`HDMI-A-1` y `HDMI-A-2`).
+> GTK 3 interface on niri/Wayland with two monitors (`HDMI-A-1` and `HDMI-A-2`).
 
 <table>
   <tr>
     <td align="center" width="50%">
       <img src="docs/images/dashboard.png" alt="Dashboard" width="100%"><br>
-      <sub><b>Dashboard</b> · estado del host, pantallas y rendimiento en vivo</sub>
+      <sub><b>Dashboard</b> · host status, displays and live performance</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/images/screens.png" alt="Pantallas" width="100%"><br>
-      <sub><b>Pantallas</b> · modo, FPS, bitrate y códec por monitor</sub>
+      <img src="docs/images/screens.png" alt="Screens" width="100%"><br>
+      <sub><b>Screens</b> · mode, FPS, bitrate and codec per monitor</sub>
     </td>
   </tr>
 </table>
@@ -63,12 +63,12 @@ Los hosts usan los servicios de Parsec. Otras PCs, amigos y conexiones salientes
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/images/profiles.png" alt="Perfiles" width="100%"><br>
-      <sub><b>Perfiles</b> · ajustes rápidos de FPS, bitrate y pantalla dual</sub>
+      <img src="docs/images/profiles.png" alt="Profiles" width="100%"><br>
+      <sub><b>Profiles</b> · quick FPS, bitrate and dual-screen presets</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/images/sessions.png" alt="Sesiones" width="100%"><br>
-      <sub><b>Sesiones</b> · clientes conectados y desconexión</sub>
+      <img src="docs/images/sessions.png" alt="Sessions" width="100%"><br>
+      <sub><b>Sessions</b> · connected clients and disconnection</sub>
     </td>
   </tr>
 </table>
@@ -78,23 +78,23 @@ Los hosts usan los servicios de Parsec. Otras PCs, amigos y conexiones salientes
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/images/settings.png" alt="Ajustes" width="100%"><br>
-      <sub><b>Ajustes</b> · idioma, host, portapapeles, cuenta y permisos</sub>
+      <img src="docs/images/settings.png" alt="Settings" width="100%"><br>
+      <sub><b>Settings</b> · language, host, clipboard, account and permissions</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/images/guest-approval.png" alt="Aprobación de invitados" width="100%"><br>
-      <sub><b>Aprobación de invitados</b> · solicitud con avatar y foto de perfil de Parsec</sub>
+      <img src="docs/images/guest-approval.png" alt="Guest approval" width="100%"><br>
+      <sub><b>Guest approval</b> · request with avatar and Parsec profile picture</sub>
     </td>
   </tr>
 </table>
 
 ---
 
-## 📦 Instalación
+## 📦 Installation
 
-### Paquete `.deb` (Ubuntu 24.04–26.x, amd64)
+### `.deb` package (Ubuntu 24.04–26.x, amd64)
 
-Descargá el `.deb` y su `.sha256` desde la [página de Releases](https://github.com/Nubyunix/open-parsec-mejorado/releases), y luego:
+Download the `.deb` and its `.sha256` from the [Releases page](https://github.com/Nubyunix/open-parsec-mejorado/releases), then run:
 
 ```sh
 sha256sum -c open-parsec_0.2.0_amd64.deb.sha256
@@ -106,7 +106,7 @@ python3 /opt/open-parsec/scripts/setup-desktop.py
 
 ### AppImage (x86_64)
 
-Descargá `open-parsec-0.2.0-x86_64.AppImage` y su `.sha256` desde Releases. Incluye los binarios del host, la interfaz GTK, los helpers y el instalador de integración:
+Download `open-parsec-0.2.0-x86_64.AppImage` and its `.sha256` from Releases. It bundles the host binaries, the GTK interface, the helpers and the integration installer:
 
 ```sh
 sha256sum -c open-parsec-0.2.0-x86_64.AppImage.sha256
@@ -114,25 +114,25 @@ chmod +x open-parsec-0.2.0-x86_64.AppImage
 ./open-parsec-0.2.0-x86_64.AppImage --install
 sudo open-parsec-login --install
 python3 /opt/open-parsec/scripts/setup-desktop.py
-# En systemd además:
+# On systemd, also:
 systemctl --user daemon-reload && systemctl --user enable --now open-parsec-session.service
 ```
 
-Después abrí la AppImage (o el lanzador **Open Parsec** del menú) para usar la interfaz. La primera vez que se ejecuta sin instalación previa pide permisos de administrador e instala la integración del sistema (servicio `open-parsecd` en systemd o runit, regla polkit, lanzador y autostart). Para actualizar la integración, ejecutá de nuevo `--install`; para quitarla sin borrar configuración ni tokens, `--uninstall`. `--background` inicia solo el indicador y `--help` muestra los comandos disponibles.
+Then open the AppImage (or the **Open Parsec** launcher in the menu) to use the interface. The first time it runs without a previous installation it asks for administrator rights and installs the system integration (`open-parsecd` service on systemd or runit, polkit rule, launcher and autostart). To update the integration, run `--install` again; to remove it without deleting settings or tokens, use `--uninstall`. `--background` starts only the indicator and `--help` lists the available commands.
 
-Requiere Python 3 con PyGObject/GTK 3 y `libayatana-appindicator3` del sistema:
+It requires Python 3 with PyGObject/GTK 3 and the system `libayatana-appindicator3`:
 
-| Distro | Paquetes |
+| Distro | Packages |
 |---|---|
 | Ubuntu/Debian | `python3-gi gir1.2-gtk-3.0 libayatana-appindicator3-1` |
 | Arch | `python-gobject gtk3 libayatana-appindicator` |
 | Void | `python3-gobject gtk+3 libayatana-appindicator` |
 
-También podés usar la CLI desde la AppImage: `./open-parsec-0.2.0-x86_64.AppImage doctor`.
+You can also use the CLI from the AppImage: `./open-parsec-0.2.0-x86_64.AppImage doctor`.
 
 ### Arch Linux (systemd)
 
-El `PKGBUILD` está en [`packaging/arch/`](packaging/arch/) y compila el host desde el source tarball de la release (requiere `rust`, que provee `cargo`):
+The `PKGBUILD` lives in [`packaging/arch/`](packaging/arch/) and builds the host from the release source tarball (requires `rust`, which provides `cargo`):
 
 ```sh
 cd packaging/arch
@@ -142,43 +142,43 @@ systemctl --user daemon-reload && systemctl --user enable --now open-parsec-sess
 python3 /opt/open-parsec/scripts/setup-desktop.py
 ```
 
-### Void Linux (runit, glibc o musl)
+### Void Linux (runit, glibc or musl)
 
-El template para `xbps-src` está en [`packaging/void/open-parsec/`](packaging/void/open-parsec/). Copialo a `void-packages/srcpkgs/open-parsec`, compilá con `./xbps-src pkg open-parsec` e instalá con `sudo xbps-install --repository=hostdir/binpkgs open-parsec`. El paquete habilita el servicio runit, crea `/etc/openparsec` y su regla polkit; después ejecutá como usuario:
+The `xbps-src` template lives in [`packaging/void/open-parsec/`](packaging/void/open-parsec/). Copy it to `void-packages/srcpkgs/open-parsec`, build with `./xbps-src pkg open-parsec` and install with `sudo xbps-install --repository=hostdir/binpkgs open-parsec`. The package enables the runit service, creates `/etc/openparsec` and its polkit rule; then run as your user:
 
 ```sh
 python3 /opt/open-parsec/scripts/setup-desktop.py
 sudo open-parsec-login --install
 ```
 
-En runit no hay systemd de usuario: `setup-desktop.py` crea el autostart XDG de `open-parsecd session` (y en niri podés usar `spawn-at-startup "/opt/open-parsec/bin/open-parsecd" "session"`).
+On runit there is no user systemd: `setup-desktop.py` creates the XDG autostart entry for `open-parsecd session` (and on niri you can use `spawn-at-startup "/opt/open-parsec/bin/open-parsecd" "session"`).
 
-### Archivo `.tar.gz`
+### `.tar.gz` archive
 
-Descargá el archivo Linux x86_64 desde Releases, extraelo y ejecutá:
+Download the Linux x86_64 archive from Releases, extract it and run:
 
 ```sh
 ./install.sh
 ```
 
-El instalador guiado instala dependencias, pide iniciar sesión en Parsec y habilita el hosting automático más el indicador de bandeja. Los archivos de release incluyen binarios, así que no hace falta compilador en Ubuntu ni Arch; Void musl compila con Cargo porque los binarios incluidos son glibc. El instalador automático soporta Ubuntu 24.04–26.x, Arch Linux y Void Linux (systemd o runit); no modifica drivers de GPU ni la configuración de inicio de sesión.
+The guided installer installs dependencies, asks you to sign in to Parsec and enables automatic hosting plus a background tray indicator. Release archives include binaries, so no compiler is needed on Ubuntu or Arch; Void musl builds with Cargo because the bundled binaries are glibc. The automatic installer supports Ubuntu 24.04–26.x, Arch Linux and Void Linux (systemd or runit); it does not change GPU drivers or desktop login settings.
 
-Para verificación, compilación desde fuente, detalles de Arch/Void, solución de problemas y desinstalación, ver [Instalación](docs/INSTALL.md).
+For verification, source builds, Arch/Void packaging details, troubleshooting and removal, see [Installation](docs/INSTALL.md).
 
-Las acciones administrativas usan una terminal con `sudo`. Las credenciales quedan fuera del repositorio. Cerrar la ventana mantiene el indicador activo; salir de la interfaz deja el host corriendo.
+Administrative actions use a `sudo` terminal. Credentials stay outside the repository. Closing the window keeps the indicator active; quitting the interface leaves the host running.
 
 ---
 
-## 🛠️ Desarrollo
+## 🛠️ Development
 
 ```sh
 python3 apps/control/desktop_app.py
 python3 -m unittest discover -s tests/openparsec
 ```
 
-Lanzá el panel web opcional con `./open-parsec web --port 47990`. El acceso local requiere el PIN que muestra la terminal. La configuración por máquina, los binarios compilados y las credenciales están excluidos por `.gitignore`.
+Launch the optional web panel with `./open-parsec web --port 47990`. Local access requires the PIN shown in the terminal. Machine-specific configurations, built binaries and credentials are excluded by `.gitignore`.
 
-Para compilar desde fuente:
+To build from source:
 
 ```sh
 sh scripts/build-openparsec.sh release
@@ -186,12 +186,12 @@ sh scripts/build-openparsec.sh release
 
 ---
 
-## 📄 Licencia y atribución
+## 📄 License and attribution
 
-El host y el código de Linux son MIT; ver [`LICENSE`](LICENSE) y [`UPSTREAM.md`](UPSTREAM.md).
+The host and Linux code are MIT-licensed; see [`LICENSE`](LICENSE) and [`UPSTREAM.md`](UPSTREAM.md).
 
-El logo de Open Parsec sin modificar proviene del proyecto iPadOS bajo GPL-3.0; ver [su aviso y licencia](apps/control/assets/NOTICE.md). La interfaz GTK implementa de forma independiente un diseño similar; no contiene código Swift.
+The unchanged Open Parsec logo comes from the iPadOS project under GPL-3.0; see [its notice and license](apps/control/assets/NOTICE.md). The GTK interface independently implements a similar layout; it contains no Swift source.
 
-Este proyecto es independiente de Parsec/Unity y de los mantenedores del cliente iPadOS.
+This project is independent of Parsec/Unity and the iPadOS client maintainers.
 
-Usá `python3 apps/control/desktop_app.py --background` para un lanzamiento solo de bandeja. Abrir el lanzador o elegir **Mostrar Open Parsec** revela la ventana.
+Use `python3 apps/control/desktop_app.py --background` for a panel-only launch. Opening the application launcher or choosing **Show Open Parsec** reveals the window.
