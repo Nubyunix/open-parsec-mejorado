@@ -19,7 +19,7 @@
 
 > **Fork no oficial.** Basado en Open Parsec 0.2.0 de [cottarts/Open-Parsec-for-Linux](https://github.com/cottarts/Open-Parsec-for-Linux), a su vez basado en [Lowlat](https://github.com/nomi-san/lowlat). Licencia MIT: ver [`LICENSE`](LICENSE) y [`UPSTREAM.md`](UPSTREAM.md).
 >
-> **Hecho con ayuda de IA.** Las mejoras sobre el original (rediseño de la interfaz, perfiles, modos de pantalla, tema con el wallpaper/Matugen, empaquetado y documentación) se desarrollaron con ayuda de inteligencia artificial.
+> **Hecho con ayuda de IA (y un poco de ayuda humana).** Las mejoras sobre el original (rediseño de la interfaz, perfiles, modos de pantalla, tema con el wallpaper/Matugen, empaquetado y documentación) se desarrollaron con ayuda de inteligencia artificial y algo de colaboración humana.
 
 ---
 
