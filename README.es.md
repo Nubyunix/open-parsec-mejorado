@@ -95,11 +95,7 @@ Los hosts usan los servicios de Parsec. Otras PCs, amigos y conexiones salientes
 
 <table>
   <tr>
-    <td align="center" width="50%">
-      <img src="docs/images/journal.png" alt="Registro" width="100%"><br>
-      <sub><b>Registro</b> · filtro, seguir, actualizar, copiar y contador de líneas</sub>
-    </td>
-    <td align="center" width="50%">
+    <td align="center" width="100%">
       <img src="docs/images/accent-emerald.png" alt="Acento esmeralda" width="100%"><br>
       <sub><b>Colores de acento</b> · cinco temas más la paleta del fondo (Matugen), aplicados en vivo y guardados entre sesiones</sub>
     </td>

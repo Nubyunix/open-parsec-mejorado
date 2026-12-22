@@ -95,11 +95,7 @@ Hosts use Parsec services. Other computers, friends and outgoing connections rem
 
 <table>
   <tr>
-    <td align="center" width="50%">
-      <img src="docs/images/journal.png" alt="Log" width="100%"><br>
-      <sub><b>Log</b> · filter, follow, refresh, copy and line count</sub>
-    </td>
-    <td align="center" width="50%">
+    <td align="center" width="100%">
       <img src="docs/images/accent-emerald.png" alt="Emerald accent" width="100%"><br>
       <sub><b>Accent colors</b> · five themes plus the wallpaper palette (Matugen), applied live and saved between sessions</sub>
     </td>
