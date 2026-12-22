@@ -85,17 +85,17 @@ case "$distro" in
         sudo apt-get update
         sudo apt-get install -y python3 pkexec polkitd python3-gi gir1.2-gtk-3.0 \
             libayatana-appindicator3-1 desktop-file-utils libvulkan1 libegl1 libgbm1 \
-            libpulse0 libopus0 libssl3t64 ca-certificates xterm
+            libpulse0 libopus0 libssl3t64 ca-certificates xterm wlr-randr x11-xserver-utils
         ;;
     arch)
         sudo pacman -S --needed --noconfirm polkit python python-gobject gtk3 \
             libayatana-appindicator desktop-file-utils vulkan-icd-loader libglvnd \
-            mesa libpulse opus openssl libdrm ca-certificates xterm
+            mesa libpulse opus openssl libdrm ca-certificates xterm wlr-randr xorg-xrandr
         ;;
     void)
         sudo xbps-install -Sy polkit python3 python3-gobject gtk+3 \
             libayatana-appindicator desktop-file-utils vulkan-loader mesa libglvnd \
-            libpulseaudio opus openssl libdrm ca-certificates xterm dbus
+            libpulseaudio opus openssl libdrm ca-certificates xterm dbus wlr-randr xrandr
         ;;
 esac
 

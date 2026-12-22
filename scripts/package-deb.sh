@@ -3,7 +3,7 @@
 # Usage: scripts/package-deb.sh [version]   (binaries must already exist in bin/)
 set -eu
 cd "$(dirname "$0")/.."
-version=${1:-0.2.0-mejorado6}
+version=${1:-0.2.0-mejorado7}
 file_version=${2:-0.2.0}
 case "$version" in ''|*[!0-9A-Za-z.+~-]*) echo 'Invalid package version' >&2; exit 2;; esac
 for tool in dpkg-deb install strip md5sum; do
@@ -179,6 +179,7 @@ Section: net
 Priority: optional
 Architecture: amd64
 Depends: pkexec | policykit-1, polkitd | policykit-1, python3, python3-gi, gir1.2-gtk-3.0, libayatana-appindicator3-1, desktop-file-utils, libvulkan1, libegl1, libgbm1, libpulse0, libopus0, libssl3t64 | libssl3, libdrm2, ca-certificates, xterm | x-terminal-emulator, systemd
+Recommends: wlr-randr, x11-xserver-utils, libkscreen-bin
 Maintainer: Nubyunix <278818735+Nubyunix@users.noreply.github.com>
 Installed-Size: $size
 Homepage: https://github.com/Nubyunix/open-parsec-mejorado

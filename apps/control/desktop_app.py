@@ -23,7 +23,7 @@ from i18n import _
 from host_channel import Channel
 
 LOGO = Path(__file__).with_name('assets') / 'openparsec.png'
-VERSION = '0.2.0-mejorado6'
+VERSION = '0.2.0-mejorado7'
 
 def helper_path(name):
     for directory in ('/usr/libexec', '/usr/local/libexec'):
@@ -111,7 +111,7 @@ headerbar button:hover { background-color: @HEADER_BTN_HOVER@; }
 .status-dot { font-size: 11px; color: @TEXT_DOT@; }
 .sidebar {
     background-color: @SIDEBAR_BG@;
-    border-left: 1px solid @BORDER_SOFT@;
+    border-right: 1px solid @BORDER_SOFT@;
     padding: 16px 12px 14px 12px;
 }
 .side-dock {
@@ -127,15 +127,15 @@ headerbar button:hover { background-color: @HEADER_BTN_HOVER@; }
 .nav { background: transparent; }
 .nav row {
     background-color: transparent;
-    border-right: 3px solid transparent;
+    border-left: 3px solid transparent;
     border-radius: 10px;
     margin: 2px 0;
     color: @TEXT_NAV@;
 }
 .nav row:hover { background-color: @HOVER_BG@; color: @TEXT_HOVER@; }
 .nav row:selected {
-    background-image: linear-gradient(270deg, @A1_30@, @A1_06@);
-    border-right: 3px solid @A1_LIGHT@;
+    background-image: linear-gradient(90deg, @A1_30@, @A1_06@);
+    border-left: 3px solid @A1_LIGHT@;
     color: @TEXT_BRIGHT@;
 }
 .nav-content { padding: 9px 12px 9px 12px; }
@@ -581,6 +581,61 @@ def kernel_lockdown():
     return '[integrity]' in state or '[confidentiality]' in state
 
 
+def terminal_command(terminal, argv):
+    base = os.path.basename(terminal)
+    if base == 'wezterm':
+        return [terminal, 'start', '--', *argv]
+    if base in ('gnome-terminal', 'kgx'):
+        return [terminal, '--', *argv]
+    if base in ('xfce4-terminal', 'mate-terminal'):
+        return [terminal, '-x', *argv]
+    return [terminal, '-e', *argv]
+
+
+def initial_window_size(available_width, available_height):
+    """Window size that fits small screens and tiling WMs."""
+    try:
+        available_width = int(available_width)
+        available_height = int(available_height)
+    except (TypeError, ValueError):
+        available_width, available_height = 0, 0
+    width = max(820, min(1180, available_width - 80)) if available_width > 0 else 1180
+    height = max(520, min(800, available_height - 100)) if available_height > 0 else 800
+    return width, height
+
+
+def is_wayland_window(window):
+    try:
+        display = window.get_display() or Gdk.Display.get_default()
+        name = (display.get_name() or '') if display is not None else ''
+    except Exception:
+        name = ''
+    if name:
+        return name.lower().startswith('wayland')
+    return bool(os.environ.get('WAYLAND_DISPLAY'))
+
+
+def iconify_ignored(window, wayland):
+    """True when the compositor did not really minimize the window.
+
+    X11 WMs report the ICONIFIED window state. Wayland has no state event for
+    minimization, so a window that is still active was ignored (niri, MangoWC,
+    dwl and similar compositors have no minimize support).
+    """
+    if wayland:
+        try:
+            return bool(window.is_active())
+        except Exception:
+            return False
+    try:
+        gdk_window = window.get_window()
+        if gdk_window is None:
+            return False
+        return not bool(gdk_window.get_state() & Gdk.WindowState.ICONIFIED)
+    except Exception:
+        return False
+
+
 class Stats:
     """Live figures read every two seconds from the service journal and the GPU."""
     GUEST = re.compile(r'guest: attempt=\S+ .*?\bcodec=(\w+) mbps=([\d.]+).*?\bencode_ms=([\d.]+).*?\bsrtt=([\d.]+)')
@@ -722,6 +777,8 @@ class App(Gtk.Application):
     # ---------- window ----------
     def activate_ui(self, *_args):
         if hasattr(self, 'window'):
+            try: self.window.deiconify()
+            except Exception: pass
             self.window.show_all(); self.window.present(); self.refresh_dirty(); return
         kick = Gio.SimpleAction.new('kick', GLib.VariantType.new('i'))
         kick.connect('activate', lambda _a, ident: self.request({'kick': ident.get_int32()}))
@@ -733,8 +790,20 @@ class App(Gtk.Application):
             action.connect('activate', lambda _a, param, key=field: self.request({key: param.get_string()}))
             self.add_action(action)
         self.window = Gtk.ApplicationWindow(application=self, title='Open Parsec')
-        self.window.set_icon_from_file(str(LOGO)); self.window.set_default_size(1180, 800)
-        self.window.set_size_request(980, 660)
+        self.window.set_icon_from_file(str(LOGO))
+        available_width, available_height = 0, 0
+        try:
+            screen = self.window.get_screen() or Gdk.Screen.get_default()
+            if screen is not None:
+                monitor = screen.get_primary_monitor() or screen.get_monitor(0)
+                if monitor is not None:
+                    area = screen.get_monitor_workarea(monitor) if hasattr(screen, 'get_monitor_workarea') else screen.get_monitor_geometry(monitor)
+                    if area is not None:
+                        available_width, available_height = area.width, area.height
+        except Exception:
+            pass
+        self.window.set_default_size(*initial_window_size(available_width, available_height))
+        self.window.set_size_request(820, 520)
         self.window.connect('delete-event', self.on_delete)
         self.window.connect('notify::visible', lambda *_a: self.watch_stats())
         self.css_provider = Gtk.CssProvider()
@@ -743,6 +812,12 @@ class App(Gtk.Application):
 
         header = Gtk.HeaderBar(show_close_button=True, title='Open Parsec')
         self.header = header; self.window.set_titlebar(header)
+        try: header.set_decoration_layout(':maximize,close')
+        except Exception: pass
+        self.minimize_button = Gtk.Button.new_from_icon_name('window-minimize-symbolic', Gtk.IconSize.MENU)
+        self.minimize_button.set_tooltip_text(_('Minimize')); self.minimize_button.set_valign(Gtk.Align.CENTER)
+        self.minimize_button.connect('clicked', lambda *_a: self.minimize())
+        header.pack_end(self.minimize_button)
         badge = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER); badge.get_style_context().add_class('header-pill')
         self.header_dot = Gtk.Label(label='\u25cf'); self.header_dot.get_style_context().add_class('status-dot')
         self.header_badge = Gtk.Label(label=_('Connecting\u2026'))
@@ -769,10 +844,10 @@ class App(Gtk.Application):
         body = Gtk.Box(); outer.pack_start(body, True, True, 0)
         self.stack = Gtk.Stack(); self.stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT); self.stack.set_transition_duration(180)
         self.stack.set_hexpand(True); self.stack.set_vexpand(True)
-        body.pack_start(self.stack, True, True, 0)
 
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); side.get_style_context().add_class('sidebar'); side.set_size_request(252, -1)
-        body.pack_end(side, False, False, 0)
+        body.pack_start(side, False, False, 0)
+        body.pack_start(self.stack, True, True, 0)
         dock = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); dock.get_style_context().add_class('side-dock')
         dock_top = Gtk.Box(spacing=6); dock.pack_start(dock_top, False, False, 0)
         self.side_dot = Gtk.Label(label='\u25cf'); self.side_dot.get_style_context().add_class('status-dot'); dock_top.pack_start(self.side_dot, False, False, 0)
@@ -840,7 +915,7 @@ class App(Gtk.Application):
         if row is not None: self.nav.select_row(row)
 
     def page(self, title, key, icon):
-        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.AUTOMATIC)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, margin_start=26, margin_end=26, margin_top=22, margin_bottom=26)
         box.get_style_context().add_class('page')
         scroll.add(box); self.stack.add_named(scroll, key)
@@ -1001,6 +1076,31 @@ class App(Gtk.Application):
     def quit(self, *_args):
         self.shutdown()
 
+    def minimize(self):
+        if not hasattr(self, 'window') or self.shutting_down:
+            return
+        self._minimize_attempt = getattr(self, '_minimize_attempt', 0) + 1
+        attempt = self._minimize_attempt
+        try: self.window.iconify()
+        except Exception: pass
+        GLib.timeout_add(450, lambda: self.after_minimize(attempt))
+
+    def after_minimize(self, attempt=None):
+        if self.shutting_down or not hasattr(self, 'window'):
+            return False
+        if attempt is not None and attempt != getattr(self, '_minimize_attempt', attempt):
+            return False
+        if not self.window.get_visible():
+            return False
+        if not iconify_ignored(self.window, is_wayland_window(self.window)):
+            return False
+        self.window.hide()
+        if getattr(self, 'indicator', None) or getattr(self, 'status_icon', None):
+            self.tell(_('Minimized. Restore it from the tray or by opening Open Parsec again.'))
+        else:
+            self.tell(_('Minimized. Open Open Parsec again to restore the window.'))
+        return False
+
     def start_lifecycle(self):
         if self.lifecycle_started: return
         self.lifecycle_started = True
@@ -1031,7 +1131,7 @@ class App(Gtk.Application):
             return
         try:
             monitors = {m['connector']: m for m in displays.monitors()}
-        except GLib.Error as error:
+        except (GLib.Error, displays.DisplayError) as error:
             self.tell(_('Screens unreadable: {}').format(error.message)); return
         customs = self.custom_modes()
         wanted = {}
@@ -1047,7 +1147,7 @@ class App(Gtk.Application):
         try:
             before = displays.snapshot()
             displays.apply(displays.with_modes(wanted), displays.TEMPORARY)
-        except (GLib.Error, ValueError) as error:
+        except (GLib.Error, ValueError, displays.DisplayError) as error:
             self.tell(_('Could not restore the saved screen modes: {}').format(getattr(error, 'message', error)))
             return
         labels = []
@@ -1248,18 +1348,14 @@ class App(Gtk.Application):
     def terminal(self, argv):
         terminal = None
         for name in ('x-terminal-emulator', 'gnome-terminal', 'kgx', 'konsole',
-                     'xfce4-terminal', 'mate-terminal', 'alacritty', 'kitty', 'foot', 'xterm'):
+                     'qterminal', 'lxterminal', 'xfce4-terminal', 'mate-terminal',
+                     'alacritty', 'kitty', 'foot', 'wezterm', 'urxvt', 'rxvt', 'st', 'xterm'):
             terminal = shutil.which(name)
             if terminal: break
         if not terminal: self.tell(_('No terminal available for sudo.')); return
-        base = os.path.basename(terminal)
-        if base in ('gnome-terminal', 'kgx'):
-            command = [terminal, '--', *argv]
-        elif base in ('xfce4-terminal', 'mate-terminal'):
-            command = [terminal, '-x', *argv]
-        else:
-            command = [terminal, '-e', *argv]
-        subprocess.Popen(command)
+        command = terminal_command(terminal, argv)
+        try: subprocess.Popen(command)
+        except OSError: self.tell(_('No terminal available for sudo.')); return
         self.tell(_('Opened in a terminal: enter your password there.'))
 
     def request(self, message):
@@ -1336,7 +1432,7 @@ class App(Gtk.Application):
 
     def read_monitors(self):
         try: return {m['connector']: m for m in displays.monitors()}
-        except GLib.Error as error:
+        except (GLib.Error, displays.DisplayError) as error:
             self.tell(_('Screens unreadable: {}').format(error.message)); return {}
 
     def update_dashboard_screens(self):
@@ -1465,6 +1561,9 @@ class App(Gtk.Application):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8); box.get_style_context().add_class('inset')
         revealer.add(box)
         self.text(box, _('Added to the screen’s EDID (reduced blanking timings). They disappear when the PC restarts; one click brings them back. A screen may refuse a mode: you have 15 s to confirm.'), 'dim')
+        supported = displays.supports_custom_modes()
+        if not supported:
+            self.text(box, _('Custom resolutions need GNOME or niri (Mutter DisplayConfig); they are not available with this desktop.'), 'warn')
         locked = kernel_lockdown()
         if locked:
             self.text(box, _('Blocked by kernel lockdown: this PC boots with Secure Boot, which forbids changing the screen EDID. Custom resolutions require removing the lockdown boot option and disabling Secure Boot.'), 'warn')
@@ -1479,12 +1578,12 @@ class App(Gtk.Application):
                 state = Gtk.Label(label=_('Not active since the last restart')); state.get_style_context().add_class('warn')
                 line.pack_start(state, False, False, 0)
             remove = Gtk.Button(label=_('Remove')); remove.get_style_context().add_class('danger')
-            remove.set_sensitive(not locked)
+            remove.set_sensitive(not locked and supported)
             remove.connect('clicked', lambda _b, s=spec: self.remove_custom(connector, drm, s))
             line.pack_end(remove, False, False, 0)
         if missing:
             restore = self.button(box, _('Restore my custom resolutions'), lambda: self.push_custom(connector, drm, saved, None), 'primary')
-            restore.set_halign(Gtk.Align.START); restore.set_sensitive(not locked)
+            restore.set_halign(Gtk.Align.START); restore.set_sensitive(not locked and supported)
         add = Gtk.Box(spacing=8); box.pack_start(add, False, False, 0)
         current = monitor['current'] if monitor and monitor['current'] else {'width': 1920, 'height': 1080, 'refresh': 60}
         spins = []
@@ -1493,7 +1592,7 @@ class App(Gtk.Application):
             add.pack_start(Gtk.Label(label=label), False, False, 0)
             spin = Gtk.SpinButton.new_with_range(low, high, 1); spin.set_value(value); add.pack_start(spin, True, True, 0); spins.append(spin)
         add_button = self.button(add, _('Add and try'), lambda: self.add_custom(connector, drm, *(s.get_value_as_int() for s in spins)), 'primary')
-        add_button.set_sensitive(not locked)
+        add_button.set_sensitive(not locked and supported)
         toggle.set_active(bool(saved)); sync_toggle(toggle)
         revealer.set_reveal_child(bool(saved))
 
@@ -1544,7 +1643,7 @@ class App(Gtk.Application):
         try:
             before = displays.snapshot()
             displays.apply(displays.with_mode(connector, mode_id), displays.TEMPORARY)
-        except (GLib.Error, ValueError, StopIteration) as error:
+        except (GLib.Error, ValueError, StopIteration, displays.DisplayError) as error:
             self.tell(_('Mode refused: {}').format(getattr(error, 'message', error))); return
         self.confirm_layout(before, _('{} switches to {}.').format(connector, mode_id), {connector: mode_id})
 
@@ -1594,7 +1693,7 @@ class App(Gtk.Application):
                 self.remember_modes({k: restored[k] for k in modes if k in restored},
                                     [k for k in modes if k not in restored])
                 self.tell(_('Previous mode restored.'))
-        except (GLib.Error, ValueError) as error:
+        except (GLib.Error, ValueError, displays.DisplayError) as error:
             self.tell(_('Display error: {}').format(getattr(error, 'message', error)))
         GLib.timeout_add(800, lambda: self.fill_screens() or False)
 
@@ -1657,7 +1756,7 @@ class App(Gtk.Application):
             self.button(actions, _('Apply'), lambda n=name: self.apply_profile(n), 'primary')
         self.profiles_box.show_all()
         self.fill_quick_profiles()
-        if hasattr(self, 'profile_menu'): self.fill_profile_menu()
+        if getattr(self, 'profile_menu', None) is not None: self.fill_profile_menu()
 
     def fill_quick_profiles(self):
         if not hasattr(self, 'quick_profiles'): return
@@ -1675,7 +1774,7 @@ class App(Gtk.Application):
         profile = {k: self.config[k] for k in PROFILE_KEYS}
         if self.profile_modes.get_active():
             try: profile['modes'] = {m['connector']: m['current']['id'] for m in displays.monitors() if m['current']}
-            except GLib.Error: pass
+            except (GLib.Error, displays.DisplayError): pass
         data = self.custom_profiles(); data[name] = profile
         control.atomic(self.profiles_file(), json.dumps(data, indent=2, ensure_ascii=False) + '\n')
         self.profile_name.set_text(''); self.fill_profiles(); self.tell(_('Profile “{}” saved.').format(name))
@@ -1709,7 +1808,7 @@ class App(Gtk.Application):
                     self.confirm_layout(before, _('Profile "{}": screen modes changed.').format(self.profile_label(name)), resolved)
                 elif unavailable:
                     self.tell(_('Profile screen modes are not available on this PC.'))
-            except (GLib.Error, ValueError) as error:
+            except (GLib.Error, ValueError, displays.DisplayError) as error:
                 self.tell(_('Profile modes refused: {}').format(getattr(error, 'message', error)))
         self.config = config; self.fill_screens(); self.apply()
         self.tell(_('Profile “{}” applied.').format(self.profile_label(name)))
@@ -2082,8 +2181,15 @@ class App(Gtk.Application):
         self.tell(_('Clipboard updated.') if code == 0 else _('Could not change the clipboard.'))
 
     def open_parsec(self):
-        if Path('/usr/bin/parsecd').exists(): subprocess.Popen(['/usr/bin/parsecd'])
-        else: self.tell(_('The official Parsec client is not installed.'))
+        candidates = []
+        found = shutil.which('parsecd')
+        if found: candidates.append(found)
+        candidates += ['/usr/bin/parsecd', '/usr/local/bin/parsecd', '/opt/parsec/parsecd']
+        for candidate in candidates:
+            if candidate and Path(candidate).is_file():
+                try: subprocess.Popen([candidate]); return
+                except OSError: continue
+        self.tell(_('The official Parsec client is not installed.'))
 
     # ---------- live state ----------
     def render(self, online, state):
@@ -2136,19 +2242,21 @@ class App(Gtk.Application):
             self.guest_names = {g.get('id'): str(g.get('name') or _('Remote client')) for g in current}
             self.guest_meta = {g.get('id'): g for g in current}
             self.seen_state = True
-        self.tray_status.set_label(text + (_('  ·  dual screen') if second and owner else ''))
-        self.tray_service.set_label(_('Stop the service') if online else _('Start the service'))
-        self.lib.app_indicator_set_icon_full(self.indicator, os.fsencode(LOGO), text.encode())
+        tray_status = getattr(self, 'tray_status', None)
+        if tray_status is not None:
+            tray_status.set_label(text + (_('  ·  dual screen') if second and owner else ''))
+        tray_service = getattr(self, 'tray_service', None)
+        if tray_service is not None:
+            tray_service.set_label(_('Stop the service') if online else _('Start the service'))
+        if getattr(self, 'lib', None) is not None and getattr(self, 'indicator', None):
+            try: self.lib.app_indicator_set_icon_full(self.indicator, os.fsencode(LOGO), text.encode())
+            except Exception: pass
+        elif getattr(self, 'status_icon', None) is not None:
+            try: self.status_icon.set_tooltip_text('Open Parsec\n' + text)
+            except Exception: pass
 
     # ---------- tray ----------
-    def tray(self):
-        self.lib = ctypes.CDLL('libayatana-appindicator3.so.1')
-        self.lib.app_indicator_new.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int]; self.lib.app_indicator_new.restype = ctypes.c_void_p
-        self.lib.app_indicator_set_status.argtypes = [ctypes.c_void_p, ctypes.c_int]
-        self.lib.app_indicator_set_menu.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
-        self.lib.app_indicator_set_icon_full.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p]
-        ctypes.pythonapi.PyCapsule_GetPointer.argtypes = [ctypes.py_object, ctypes.c_char_p]; ctypes.pythonapi.PyCapsule_GetPointer.restype = ctypes.c_void_p
-        self.indicator = self.lib.app_indicator_new(b'open-parsec', os.fsencode(LOGO), 0); self.lib.app_indicator_set_status(self.indicator, 1)
+    def build_tray_menu(self):
         self.menu = Gtk.Menu()
         self.tray_status = Gtk.MenuItem(label='Open Parsec'); self.tray_status.set_sensitive(False); self.menu.append(self.tray_status)
         self.menu.append(Gtk.SeparatorMenuItem())
@@ -2156,12 +2264,61 @@ class App(Gtk.Application):
         self.fill_profile_menu()
         self.tray_service = Gtk.MenuItem(label=_('Start the service')); self.tray_service.connect('activate', lambda *_a: self.toggle_service()); self.menu.append(self.tray_service)
         self.menu.append(Gtk.SeparatorMenuItem())
-        for title, callback in [(_('Show Open Parsec'), lambda: self.activate()), (_('Parsec client'), self.open_parsec), (_('Quit'), self.quit)]:
+        for title, callback in [(_('Show Open Parsec'), lambda: self.activate()), (_('Minimize'), lambda: self.minimize()),
+                                (_('Parsec client'), self.open_parsec), (_('Quit'), self.quit)]:
             item = Gtk.MenuItem(label=title); item.connect('activate', lambda _i, fn=callback: fn()); self.menu.append(item)
         self.menu.show_all()
-        self.lib.app_indicator_set_menu(self.indicator, ctypes.pythonapi.PyCapsule_GetPointer(self.menu.__gpointer__, None))
+
+    def popup_tray_menu(self, icon, button, activate_time):
+        if self.menu is None:
+            return
+        try: self.menu.popup(None, None, Gtk.StatusIcon.position_menu, icon, button, activate_time)
+        except Exception:
+            try: self.menu.popup_at_pointer(None)
+            except Exception: pass
+
+    def tray(self):
+        self.lib = None; self.indicator = None; self.menu = None; self.status_icon = None
+        self.tray_status = None; self.tray_service = None; self.profile_menu = None
+        for library in ('libayatana-appindicator3.so.1', 'libappindicator3.so.1'):
+            try:
+                self.lib = ctypes.CDLL(library)
+                break
+            except OSError:
+                self.lib = None
+        if self.lib is not None:
+            try:
+                self.lib.app_indicator_new.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int]; self.lib.app_indicator_new.restype = ctypes.c_void_p
+                self.lib.app_indicator_set_status.argtypes = [ctypes.c_void_p, ctypes.c_int]
+                self.lib.app_indicator_set_menu.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+                self.lib.app_indicator_set_icon_full.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p]
+                ctypes.pythonapi.PyCapsule_GetPointer.argtypes = [ctypes.py_object, ctypes.c_char_p]; ctypes.pythonapi.PyCapsule_GetPointer.restype = ctypes.c_void_p
+                self.build_tray_menu()
+                self.indicator = self.lib.app_indicator_new(b'open-parsec', os.fsencode(LOGO), 0)
+                self.lib.app_indicator_set_status(self.indicator, 1)
+                self.lib.app_indicator_set_menu(self.indicator, ctypes.pythonapi.PyCapsule_GetPointer(self.menu.__gpointer__, None))
+                return
+            except Exception:
+                self.lib = None; self.indicator = None
+        if not is_wayland_window(self.window) and hasattr(Gtk, 'StatusIcon'):
+            try:
+                if self.menu is None: self.build_tray_menu()
+                icon = Gtk.StatusIcon()
+                if LOGO.exists(): icon.set_from_file(str(LOGO))
+                else: icon.set_from_icon_name('org.openparsec.Desktop')
+                icon.set_tooltip_text('Open Parsec')
+                icon.connect('activate', lambda *_a: self.activate())
+                icon.connect('popup-menu', self.popup_tray_menu)
+                icon.set_visible(True)
+                self.status_icon = icon
+                return
+            except Exception:
+                self.status_icon = None
+        self.menu = None; self.profile_menu = None; self.tray_status = None; self.tray_service = None
 
     def fill_profile_menu(self):
+        if getattr(self, 'profile_menu', None) is None:
+            return
         self.clear(self.profile_menu)
         for name in self.profiles():
             item = Gtk.MenuItem(label=self.profile_label(name)); item.connect('activate', lambda _i, n=name: self.apply_profile(n)); self.profile_menu.append(item)

@@ -2,9 +2,18 @@
 
 Open Parsec mejorado se instala con systemd (Ubuntu 24.04-26.x, Arch Linux) o runit (Void Linux). Todos los metodos instalan el host bajo `/opt/open-parsec`, los helpers en `/usr/libexec` y la integracion de escritorio; no modifican drivers, Secure Boot ni el login automatico.
 
-El host sigue el ciclo de vida de la ventana: **el servicio `open-parsecd` y el helper de sesion se inician al abrir Open Parsec y se detienen al cerrarla** (boton X, **Salir** o SIGTERM). La instalacion no habilita unidades para el arranque ni crea autostart; en runit el servicio queda enlazado en `/var/service/open-parsecd` con el archivo `down`, supervisado pero detenido. Al abrir la app se inicia solo para esa sesion.
+El host sigue el ciclo de vida de la ventana: **el servicio `open-parsecd` y el helper de sesion se inician al abrir Open Parsec y se detienen al cerrarla** (boton X, **Salir** o SIGTERM). Minimizar la ventana (boton del header, atajo del escritorio o bandeja) solo la oculta y **no** detiene el host. En compositores que no soportan minimizar (niri, MangoWC, dwl) la ventana se oculta y se restaura desde la bandeja o abriendo Open Parsec de nuevo. La instalacion no habilita unidades para el arranque ni crea autostart; en runit el servicio queda enlazado en `/var/service/open-parsecd` con el archivo `down`, supervisado pero detenido. Al abrir la app se inicia solo para esa sesion.
 
-Las resoluciones elegidas se aplican como modos temporales del compositor (`ApplyMonitorsConfig` con metodo `TEMPORARY`), nunca persistentes. La ultima resolucion confirmada de cada pantalla se guarda en `~/.config/openparsec/display-modes.json` y se vuelve a proponer al abrir la app; la configuracion de arranque del escritorio no se toca. Si se revierte o vence la confirmacion de 15 s, se recuerda el modo anterior para no volver a proponer el rechazado.
+Las resoluciones elegidas se aplican como modos temporales del escritorio, nunca persistentes. La ultima resolucion confirmada de cada pantalla se guarda en `~/.config/openparsec/display-modes.json` y se vuelve a proponer al abrir la app; la configuracion de arranque del escritorio no se toca. Si se revierte o vence la confirmacion de 15 s, se recuerda el modo anterior para no volver a proponer el rechazado.
+
+Backends de pantalla segun el escritorio:
+
+- GNOME y niri: Mutter DisplayConfig (D-Bus).
+- KDE Plasma (X11/Wayland): `kscreen-doctor` (KScreen).
+- Compositores wlroots (MangoWC, labwc, Umbriel, sway, etc.): `wlr-randr`.
+- Gestores X11 (i3, MATE, JWM, Openbox, LXQt, IceWM): `xrandr`.
+
+Las resoluciones personalizadas por EDID solo estan disponibles en GNOME y niri (Mutter DisplayConfig).
 
 El color de acento incluye la opcion **Fondo de pantalla (Matugen)** ademas de los cinco temas fijos. Cuando esta activa, la interfaz toma los colores de la paleta Material You generada desde el fondo por iNiR (`~/.local/state/quickshell/user/generated/app-palette.json` o `colors.json`) o por matugen (salidas configuradas en `~/.config/matugen` y `colors.json`/`palette.json` habituales) y se actualiza en vivo cuando cambia el fondo. La eleccion se guarda en `~/.config/openparsec/ui.json`.
 
@@ -22,7 +31,7 @@ sudo open-parsec-login --install
 
 La AppImage incluye los binarios del host, la interfaz GTK, los helpers y el instalador de la integracion del sistema. Al ejecutarla sin argumentos abre la interfaz; si el host todavia no esta instalado, pide permisos de administrador e instala la misma integracion que el archivo `.tar.gz` (systemd o runit, polkit, regla polkit y lanzador). `--install` hace esa instalacion o actualizacion de forma explicita y deja el servicio sin habilitar para el arranque; en una actualizacion solo reinicia el host si ya estaba corriendo. `--uninstall` quita los archivos del programa y la integracion del servicio, pero conserva `/etc/openparsec` y `~/.config/openparsec`.
 
-Usa la Python 3 con GTK 3/PyGObject y `libayatana-appindicator3` de la distribucion (Ubuntu: `python3-gi gir1.2-gtk-3.0 libayatana-appindicator3-1`; Arch: `python-gobject gtk3 libayatana-appindicator`; Void: `python3-gobject gtk+3 libayatana-appindicator`). La linea de comandos tambien se puede usar desde la AppImage, por ejemplo `./open-parsec-0.2.0-x86_64.AppImage doctor` o `--version`. No existe modo `--background`: abrir la app muestra la ventana e inicia el host, y cerrarla lo detiene. Elegir **Mostrar Open Parsec** en la bandeja vuelve a mostrar la ventana.
+Usa la Python 3 con GTK 3/PyGObject y `libayatana-appindicator3` de la distribucion (Ubuntu: `python3-gi gir1.2-gtk-3.0 libayatana-appindicator3-1`; Arch: `python-gobject gtk3 libayatana-appindicator`; Void: `python3-gobject gtk+3 libayatana-appindicator`). Para cambiar modos de pantalla fuera de GNOME/niri tambien hacen falta `wlr-randr` (wlroots) o `xrandr` (X11); KDE usa `kscreen-doctor` (`libkscreen-bin`). La linea de comandos tambien se puede usar desde la AppImage, por ejemplo `./open-parsec-0.2.0-x86_64.AppImage doctor` o `--version`. No existe modo `--background`: abrir la app muestra la ventana e inicia el host, y cerrarla lo detiene. Minimizar solo oculta la ventana; elegi **Mostrar Open Parsec** en la bandeja o volve a abrir la app para restaurarla.
 
 ## Paquete `.deb` (Ubuntu 24.04-26.x, amd64)
 
@@ -70,7 +79,7 @@ sudo xbps-install --repository=hostdir/binpkgs open-parsec
 sudo open-parsec-login --install
 ```
 
-El template usa como `distfiles` el source tarball de la release `v0.2.0-mejorado6`, por lo que el primer build necesita red. Abri **Open Parsec** desde el menu: la app inicia el servicio runit mientras la ventana esta abierta y lo detiene con `sv down` al cerrarla. El log queda en `/var/log/open-parsecd/current`.
+El template usa como `distfiles` el source tarball de la release `v0.2.0-mejorado7`, por lo que el primer build necesita red. Abri **Open Parsec** desde el menu: la app inicia el servicio runit mientras la ventana esta abierta y lo detiene con `sv down` al cerrarla. El log queda en `/var/log/open-parsecd/current`.
 
 Tambien podes usar `./install.sh` desde el `.tar.gz` (en musl reconstruye con `cargo` automaticamente) o desde el checkout.
 
@@ -81,7 +90,7 @@ Descarga `open-parsec-0.2.0-linux-x86_64.tar.gz` y su `.sha256` desde Releases, 
 ```sh
 sha256sum -c open-parsec-0.2.0-linux-x86_64.tar.gz.sha256
 tar -xzf open-parsec-0.2.0-linux-x86_64.tar.gz
-cd open-parsec-0.2.0-mejorado6
+cd open-parsec-0.2.0-mejorado7
 ./install.sh
 ```
 
@@ -97,11 +106,12 @@ Instala Rust estable desde https://rustup.rs, clona este repositorio y ejecuta `
 
 - El instalador automatico soporta Ubuntu 24.04-26.x, Arch Linux y Void Linux, x86_64, con sesion grafica y systemd o runit. Otras distribuciones requieren instalacion manual.
 - Hace falta un driver de GPU compatible, runtime de Vulkan y encoder por hardware. El instalador no reemplaza drivers.
-- El host solo acepta conexiones mientras Open Parsec esta abierto; al cerrar la ventana se detiene el servicio. Para acceso desatendido hay que dejar la app abierta (por ejemplo, tras habilitar el login automatico, abrir Open Parsec despues de cada arranque).
-- Los cambios de resolucion en GNOME/niri dependen de un modo soportado por el monitor; se aplican como modos temporales y se recuerdan en `~/.config/openparsec/display-modes.json` para la proxima apertura de la app. Los EDID personalizados quedan fuera de la instalacion estandar y siguen sujetos a kernel lockdown.
+- El host solo acepta conexiones mientras Open Parsec esta abierto; minimizar no lo detiene, pero cerrar la ventana si. Para acceso desatendido hay que dejar la app abierta (por ejemplo, tras habilitar el login automatico, abrir Open Parsec despues de cada arranque).
+- Los cambios de resolucion dependen de un modo soportado por el monitor y del backend del escritorio (Mutter en GNOME/niri, KScreen en KDE, `wlr-randr` en wlroots, `xrandr` en X11). Se aplican como modos temporales y se recuerdan en `~/.config/openparsec/display-modes.json` para la proxima apertura de la app. Los EDID personalizados quedan fuera de la instalacion estandar, solo estan disponibles en GNOME/niri y siguen sujetos a kernel lockdown.
 - Se requiere acceso a Internet y una cuenta de Parsec para la senalizacion. La compatibilidad de clientes y la captura dependen del hardware y del escritorio.
 - El login automatico del escritorio es opcional y lo debe habilitar el usuario. El instalador nunca quita la proteccion de login.
 - `openparsec-clipboard.service` no se incluye en este fork: en runit (o si la unidad no existe) el interruptor de portapapeles queda inactivo y la interfaz lo informa.
+- La bandeja del sistema necesita `libayatana-appindicator3` o `libappindicator3`; si no estan disponibles, en X11 se usa `Gtk.StatusIcon` y en Wayland la app sigue funcionando sin icono de bandeja.
 - No hay garantias para todas las versiones de distribucion o GPUs; la instalacion en maquina limpia y el streaming real necesitan pruebas de release.
 
 ## Troubleshooting

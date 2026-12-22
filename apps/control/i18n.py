@@ -147,6 +147,8 @@ FRENCH = {
     'Mode {} added.': 'Mode {} ajouté.',
     'Mode {} was added but GNOME does not list it: the screen or the link refused it.':
         'Mode {} ajouté, mais GNOME ne le propose pas : l’écran ou la liaison l’a refusé.',
+    'Custom resolutions need GNOME or niri (Mutter DisplayConfig); they are not available with this desktop.':
+        'Les résolutions personnalisées nécessitent GNOME ou niri (Mutter DisplayConfig) ; elles ne sont pas disponibles avec ce bureau.',
     'At most 6 custom resolutions per screen.': 'Au plus 6 résolutions personnalisées par écran.',
     'Mode refused: {}': 'Mode refusé : {}',
     'Keep this display mode?': 'Garder ce mode d’affichage ?',
@@ -202,7 +204,11 @@ FRENCH = {
     'Install (once)': 'Installer (une seule fois)',
     'Language': 'Langue', 'The window restarts in the chosen language.': 'La fenêtre redémarre dans la langue choisie.',
     # tray
-    'Show Open Parsec': 'Afficher Open Parsec', 'Quit': 'Quitter',
+    'Show Open Parsec': 'Afficher Open Parsec', 'Minimize': 'Réduire', 'Quit': 'Quitter',
+    'Minimized. Restore it from the tray or by opening Open Parsec again.':
+        'Réduit. Restaure-le depuis la zone de notification ou en rouvrant Open Parsec.',
+    'Minimized. Open Open Parsec again to restore the window.':
+        'Réduit. Rouvre Open Parsec pour restaurer la fenêtre.',
     'Start the service': 'Démarrer le service', 'Stop the service': 'Arrêter le service',
     'HOST CONTROL': 'CONTRÔLE DE L’HÔTE', 'HOST STATUS': 'ÉTAT DE L’HÔTE',
     'The host runs only while this window is open.': 'L’hôte ne fonctionne que tant que cette fenêtre est ouverte.',
@@ -324,6 +330,8 @@ SPANISH = {
     'Mode {} added.': 'Modo {} agregado.',
     'Mode {} was added but GNOME does not list it: the screen or the link refused it.':
         'Se agregó el modo {}, pero GNOME no lo lista: la pantalla o el enlace lo rechazó.',
+    'Custom resolutions need GNOME or niri (Mutter DisplayConfig); they are not available with this desktop.':
+        'Las resoluciones personalizadas necesitan GNOME o niri (Mutter DisplayConfig); no están disponibles con este escritorio.',
     'At most 6 custom resolutions per screen.': 'Como máximo 6 resoluciones personalizadas por pantalla.',
     'Mode refused: {}': 'Modo rechazado: {}',
     'Keep this display mode?': '¿Mantener este modo de pantalla?',
@@ -379,7 +387,11 @@ SPANISH = {
     'Install (once)': 'Instalar (una sola vez)',
     'Language': 'Idioma', 'The window restarts in the chosen language.': 'La ventana se reinicia en el idioma elegido.',
     # tray
-    'Show Open Parsec': 'Mostrar Open Parsec', 'Quit': 'Salir',
+    'Show Open Parsec': 'Mostrar Open Parsec', 'Minimize': 'Minimizar', 'Quit': 'Salir',
+    'Minimized. Restore it from the tray or by opening Open Parsec again.':
+        'Minimizado. Restauralo desde la bandeja o abriendo Open Parsec de nuevo.',
+    'Minimized. Open Open Parsec again to restore the window.':
+        'Minimizado. Abrí Open Parsec de nuevo para restaurar la ventana.',
     'Start the service': 'Iniciar el servicio', 'Stop the service': 'Detener el servicio',
     'HOST CONTROL': 'CONTROL DEL HOST', 'HOST STATUS': 'ESTADO DEL HOST',
     'The host runs only while this window is open.': 'El host solo funciona mientras esta ventana está abierta.',

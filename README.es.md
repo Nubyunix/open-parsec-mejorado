@@ -7,7 +7,7 @@
 **Host de Parsec para Linux con captura DRM/Vulkan, codificación por hardware (NVENC) y soporte multi-distribución.**
 
 [![Licencia](https://img.shields.io/badge/licencia-MIT-8A2BE2?style=for-the-badge)](LICENSE)
-[![Versión](https://img.shields.io/badge/versión-0.2.0--mejorado6-8A2BE2?style=for-the-badge)](https://github.com/Nubyunix/open-parsec-mejorado/releases/tag/v0.2.0-mejorado6)
+[![Versión](https://img.shields.io/badge/versión-0.2.0--mejorado7-8A2BE2?style=for-the-badge)](https://github.com/Nubyunix/open-parsec-mejorado/releases/tag/v0.2.0-mejorado7)
 [![Plataformas](https://img.shields.io/badge/Ubuntu%20·%20Arch%20·%20Void-8A2BE2?style=for-the-badge)](#-instalación)
 [![Systemd / runit](https://img.shields.io/badge/systemd%20%2F%20runit-compatible-8A2BE2?style=for-the-badge)](#-instalación)
 
@@ -27,8 +27,8 @@
 
 - 🖥️ **Hosting en Linux** con captura DRM/Vulkan y codificación por hardware H.264/HEVC (NVENC).
 - 🎮 **Multi-pantalla**: dos streams independientes con FPS, bitrate y códec por monitor (`HDMI-A-1` / `HDMI-A-2`).
-- 🌿 **niri / Wayland** con salida dual y conmutación de modos compatible con GNOME/Mutter.
-- 🎨 **Interfaz GTK 3** en inglés, español y francés: barra lateral de control a la derecha con dock del host, pill de estado, botón de encendido, perfiles rápidos y cinco colores de acento (violeta, azul, esmeralda, ámbar, rosa) más **Fondo de pantalla (Matugen)**, que sigue la paleta Material You que iNiR o matugen generan a partir del fondo de pantalla y se actualiza en vivo cuando cambia el fondo. Se guarda en `~/.config/openparsec/ui.json`.
+- 🌿 **Multi-escritorio**: GNOME y niri (Mutter DisplayConfig), KDE Plasma (KScreen), compositores wlroots como MangoWC, labwc, Umbriel y sway (`wlr-randr`), y gestores de ventanas X11 como i3, MATE, JWM, Openbox, LXQt e IceWM (`xrandr`), con salida dual y cambio temporal de modos.
+- 🎨 **Interfaz GTK 3** en inglés, español y francés: barra lateral de control a la izquierda con dock del host, pill de estado, botón de encendido, perfiles rápidos y cinco colores de acento (violeta, azul, esmeralda, ámbar, rosa) más **Fondo de pantalla (Matugen)**, que sigue la paleta Material You que iNiR o matugen generan a partir del fondo de pantalla y se actualiza en vivo cuando cambia el fondo. Se guarda en `~/.config/openparsec/ui.json`.
 - 🔔 **Aprobación de invitados**: notificaciones con foto de perfil de Parsec y botones para aceptar o rechazar solicitudes, además de tarjetas de solicitud en Sesiones.
 - 🔐 **Permisos sin contraseña** para el dueño local vía Polkit (regla `49-openparsec.rules`).
 - 🎛️ **Perfiles** de FPS, bitrate, códec y pantalla dual aplicables con un clic, con badges integrado/personalizado y fila de perfiles rápidos en el panel.
@@ -37,12 +37,23 @@
 - 🧾 **Visor de registro**: filtro, ocultar líneas repetitivas, seguir, actualizar, copiar al portapapeles y contador de líneas.
 - 🧩 **Empaquetado multi-distro**: `.deb`, AppImage, Arch Linux (PKGBUILD) y Void Linux (xbps-src).
 - ⚙️ **systemd y runit**: helper `openparsec-service` con estado y logs; el host inicia al abrir Open Parsec y se detiene al cerrar la ventana, nunca al arrancar la PC.
-- 🖥️ **Modos de pantalla guardados**: el último modo confirmado por pantalla queda en `~/.config/openparsec/display-modes.json` y se restaura temporalmente al abrir, sin escribir jamás en la configuración de arranque del escritorio.
-- 🖱️ **Bandeja del sistema**: acceso rápido para mostrar la ventana, abrir Parsec, aplicar perfiles o salir (lo que detiene el host).
+- 🖥️ **Modos de pantalla guardados**: el último modo confirmado por pantalla queda en `~/.config/openparsec/display-modes.json` y se restaura temporalmente al abrir, sin escribir jamás en la configuración de arranque del escritorio. El cambio de modo usa Mutter DisplayConfig en GNOME/niri, KScreen en KDE, `wlr-randr` en compositores wlroots y `xrandr` en X11. Las resoluciones personalizadas por EDID están disponibles en GNOME y niri.
+- 🖱️ **Minimizar y bandeja**: el header tiene un botón para minimizar; la ventana también se minimiza desde la bandeja o el atajo del escritorio. Minimizar nunca detiene el host. En compositores sin minimizar (niri, MangoWC, dwl) la ventana se oculta y se restaura desde la bandeja o abriendo Open Parsec de nuevo. La bandeja usa AppIndicator si está disponible, cae a `Gtk.StatusIcon` en X11 y la app sigue funcionando sin icono de bandeja.
 - 🎥 **Códecs y límites**: techo H.264, selección H.264/HEVC y correcciones de NVENC/salida dual.
 - 📋 **Portapapeles** solo texto, propiedad del dueño, con degradación limpia fuera de systemd.
 
 Los hosts usan los servicios de Parsec. Otras PCs, amigos y conexiones salientes siguen disponibles en el cliente oficial de Parsec. Captura por PipeWire, AV1 e iconos especiales de DING no están soportados en esta versión.
+
+### Compatibilidad de escritorios
+
+| Escritorio / compositor | Backend de pantallas | Herramienta necesaria |
+|---|---|---|
+| GNOME, niri | Mutter DisplayConfig (D-Bus) | incluida |
+| KDE Plasma (X11/Wayland) | KScreen | `kscreen-doctor` (`libkscreen-bin` en Ubuntu, `kscreen` en Arch) |
+| MangoWC, labwc, Umbriel, sway (wlroots) | gestión de salidas wlroots | `wlr-randr` |
+| i3, MATE, JWM, Openbox, LXQt (X11), IceWM | X11 RandR | `xrandr` (`x11-xserver-utils` en Ubuntu, `xorg-xrandr` en Arch) |
+
+El instalador guiado y los paquetes incluyen `wlr-randr` y `xrandr`; KDE Plasma ya trae `kscreen-doctor`. Minimizar usa el compositor cuando lo soporta (KDE, GNOME, gestores X11) y, si no, oculta la ventana en la bandeja o se reabre desde el lanzador. Cerrar la ventana, elegir **Salir** o enviar SIGTERM detiene el host.
 
 ---
 
@@ -141,6 +152,8 @@ Requiere Python 3 con PyGObject/GTK 3 y `libayatana-appindicator3` del sistema:
 | Arch | `python-gobject gtk3 libayatana-appindicator` |
 | Void | `python3-gobject gtk+3 libayatana-appindicator` |
 
+Para cambiar modos de pantalla fuera de GNOME/niri, instalá `wlr-randr` (wlroots) o `xrandr` (X11); KDE usa `kscreen-doctor` (`libkscreen-bin`). Minimizar funciona con el botón del header y, en compositores sin minimizar, la ventana se oculta en la bandeja o se reabre desde el lanzador.
+
 También podés usar la CLI desde la AppImage: `./open-parsec-0.2.0-x86_64.AppImage doctor`.
 
 ### Arch Linux (systemd)
@@ -177,7 +190,7 @@ El instalador guiado instala dependencias, pide iniciar sesión en Parsec y deja
 
 Para verificación, compilación desde fuente, detalles de Arch/Void, solución de problemas y desinstalación, ver [Instalación](docs/INSTALL.md).
 
-Las acciones administrativas usan una terminal con `sudo`. Las credenciales quedan fuera del repositorio. Cerrar la ventana (X), elegir **Salir** o enviar SIGTERM detiene el servicio de host y cierra la aplicación. El último modo de pantalla confirmado por conector se guarda en `~/.config/openparsec/display-modes.json` y se restaura temporalmente al abrir la app; la configuración de arranque nunca se modifica.
+Las acciones administrativas usan una terminal con `sudo`. Las credenciales quedan fuera del repositorio. Cerrar la ventana (X), elegir **Salir** o enviar SIGTERM detiene el servicio de host y cierra la aplicación. Minimizar (botón del header, atajo del escritorio o bandeja) solo oculta la ventana y mantiene el host corriendo; restaurá la ventana desde la bandeja o abriendo Open Parsec de nuevo. El último modo de pantalla confirmado por conector se guarda en `~/.config/openparsec/display-modes.json` y se restaura temporalmente al abrir la app; la configuración de arranque nunca se modifica.
 
 ---
 
@@ -206,4 +219,4 @@ El logo de Open Parsec sin modificar proviene del proyecto iPadOS bajo GPL-3.0; 
 
 Este proyecto es independiente de Parsec/Unity y de los mantenedores del cliente iPadOS.
 
-Abrir el lanzador de la aplicación inicia el host y muestra la ventana; elegir **Mostrar Open Parsec** en la bandeja vuelve a mostrar la ventana.
+Abrir el lanzador de la aplicación inicia el host y muestra la ventana (o la restaura si estaba minimizada); elegir **Mostrar Open Parsec** en la bandeja vuelve a mostrar la ventana. Minimizar no detiene el host.

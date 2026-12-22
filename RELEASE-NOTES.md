@@ -1,5 +1,29 @@
 # Open Parsec mejorado: notas de version
 
+## 0.2.0-mejorado7 (fork no oficial)
+
+Fork no oficial basado en Open Parsec 0.2.0 (ver `UPSTREAM.md` y `LICENSE`, MIT). Esta version suma minimizar, mueve el menu a la izquierda y amplia compatibilidad de escritorios:
+
+- **Menu lateral a la izquierda** (`apps/control/desktop_app.py`): la barra de navegacion y el dock HOST CONTROL pasan al lado izquierdo. El CSS se ajusta para que el borde, el estado seleccionado y el gradiente queden coherentes con la nueva posicion.
+- **Minimizar sin detener el host**: el header usa `set_decoration_layout(':maximize,close')` y agrega un boton explicito de minimizar. Minimizar, ocultar desde la bandeja o usar el atajo del escritorio solo oculta la ventana; **no** detiene `open-parsecd`. Al restaurar (bandeja, lanzador o `activate`) la ventana se desiconifica y vuelve al frente.
+- **Fallback para compositores sin minimizar**: en Wayland, compositores como niri, MangoWC y dwl pueden ignorar `iconify()`. La app detecta ese caso y oculta la ventana en la bandeja; si no hay bandeja, muestra un aviso para restaurarla abriendo Open Parsec de nuevo.
+- **Bandeja mas robusta**: la inicializacion de AppIndicator ya no crashea si falta `libayatana-appindicator3` o `libappindicator3`; en X11 cae a `Gtk.StatusIcon` y en Wayland la app sigue funcionando sin icono. El menu de bandeja agrega **Minimizar**.
+- **Compatibilidad multi-escritorio para pantallas** (`apps/control/displays.py`): se agregan backends para Mutter DisplayConfig (GNOME/niri), KScreen/`kscreen-doctor` (KDE Plasma), `wlr-randr` (wlroots: MangoWC, labwc, Umbriel, sway, etc.) y `xrandr` (i3, MATE, JWM, Openbox, LXQt, IceWM y otros X11). La deteccion elige el backend segun sesion y herramientas disponibles; los cambios siguen siendo temporales.
+- **Resoluciones personalizadas segun backend**: las resoluciones por EDID quedan habilitadas solo donde el backend es Mutter (GNOME/niri). En KDE/wlroots/X11 la UI muestra un aviso y deshabilita la accion, en vez de fallar.
+- **Detalles de UX/compatibilidad**: `parsecd` se busca con `shutil.which` y rutas comunes; la terminal para `sudo` incluye `qterminal`, `lxterminal`, `wezterm`, `urxvt`, `rxvt` y `st`; la ventana usa un tamano inicial mas flexible para pantallas chicas/tiling.
+- **Paquetes y docs**: version `0.2.0-mejorado7`, dependencias recomendadas para `wlr-randr`/`xrandr`/KScreen, README/INSTALL actualizados con la compatibilidad de escritorios y el comportamiento de minimizar. Nuevas pruebas en `tests/openparsec/test_displays.py` y `tests/openparsec/test_desktop_helpers.py`.
+
+Artefactos de la release `v0.2.0-mejorado7`:
+
+- `open-parsec_0.2.0_amd64.deb` + `.sha256`
+- `open-parsec-0.2.0-x86_64.AppImage` + `.sha256`
+- `open-parsec-0.2.0-linux-x86_64.tar.gz` + `.sha256`
+- `open-parsec-0.2.0-source.tar.gz` + `.sha256` (usado por el PKGBUILD de Arch y el template de Void)
+
+Ver `docs/INSTALL.md` para instalacion, requisitos y desinstalacion.
+
+---
+
 ## 0.2.0-mejorado6 (fork no oficial)
 
 Fork no oficial basado en Open Parsec 0.2.0 (ver `UPSTREAM.md` y `LICENSE`, MIT). Esta version suma la integracion con el fondo de pantalla y matugen:

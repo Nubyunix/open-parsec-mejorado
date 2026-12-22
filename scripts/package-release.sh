@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-version=${1:-0.2.0-mejorado6}
+version=${1:-0.2.0-mejorado7}
 file_version=${2:-0.2.0}
 case "$version" in ''|*[!0-9A-Za-z.-]*) echo 'Invalid release version' >&2; exit 2;; esac
 case "$file_version" in ''|*[!0-9A-Za-z.+~-]*) echo 'Invalid release file version' >&2; exit 2;; esac
