@@ -7,7 +7,7 @@
 **Host de Parsec para Linux con captura DRM/Vulkan, codificación por hardware (NVENC) y soporte multi-distribución.**
 
 [![Licencia](https://img.shields.io/badge/licencia-MIT-8A2BE2?style=for-the-badge)](LICENSE)
-[![Versión](https://img.shields.io/badge/versión-0.2.0--mejorado4-8A2BE2?style=for-the-badge)](https://github.com/Nubyunix/open-parsec-mejorado/releases/tag/v0.2.0-mejorado4)
+[![Versión](https://img.shields.io/badge/versión-0.2.0--mejorado5-8A2BE2?style=for-the-badge)](https://github.com/Nubyunix/open-parsec-mejorado/releases/tag/v0.2.0-mejorado5)
 [![Plataformas](https://img.shields.io/badge/Ubuntu%20·%20Arch%20·%20Void-8A2BE2?style=for-the-badge)](#-instalación)
 [![Systemd / runit](https://img.shields.io/badge/systemd%20%2F%20runit-compatible-8A2BE2?style=for-the-badge)](#-instalación)
 
@@ -26,11 +26,13 @@
 - 🖥️ **Hosting en Linux** con captura DRM/Vulkan y codificación por hardware H.264/HEVC (NVENC).
 - 🎮 **Multi-pantalla**: dos streams independientes con FPS, bitrate y códec por monitor (`HDMI-A-1` / `HDMI-A-2`).
 - 🌿 **niri / Wayland** con salida dual y conmutación de modos compatible con GNOME/Mutter.
-- 🇪🇸 **Interfaz GTK 3** en inglés, español y francés con panel de estado en vivo.
-- 🔔 **Aprobación de invitados**: notificaciones con foto de perfil de Parsec y botones para aceptar o rechazar solicitudes.
+- 🎨 **Interfaz GTK 3** en inglés, español y francés: barra lateral de control a la derecha con dock del host, pill de estado, botón de encendido, perfiles rápidos y cinco colores de acento (violeta, azul, esmeralda, ámbar, rosa) aplicados en vivo y guardados en `~/.config/openparsec/ui.json`.
+- 🔔 **Aprobación de invitados**: notificaciones con foto de perfil de Parsec y botones para aceptar o rechazar solicitudes, además de tarjetas de solicitud en Sesiones.
 - 🔐 **Permisos sin contraseña** para el dueño local vía Polkit (regla `49-openparsec.rules`).
-- 🎛️ **Perfiles** de FPS, bitrate, códec y pantalla dual aplicables con un clic.
-- 📊 **Monitor en vivo**: carga NVENC, latencia de codificación, red y streams activos.
+- 🎛️ **Perfiles** de FPS, bitrate, códec y pantalla dual aplicables con un clic, con badges integrado/personalizado y fila de perfiles rápidos en el panel.
+- 📊 **Monitor en vivo**: sparkline de carga NVENC (últimos 80 segundos), latencia de codificación, red y streams activos.
+- 👥 **Sesiones**: clientes conectados con pills de rol y estado, permisos de entrada y solicitudes pendientes.
+- 🧾 **Visor de registro**: filtro, ocultar líneas repetitivas, seguir, actualizar, copiar al portapapeles y contador de líneas.
 - 🧩 **Empaquetado multi-distro**: `.deb`, AppImage, Arch Linux (PKGBUILD) y Void Linux (xbps-src).
 - ⚙️ **systemd y runit**: helper `openparsec-service` con estado y logs; el host inicia al abrir Open Parsec y se detiene al cerrar la ventana, nunca al arrancar la PC.
 - 🖥️ **Modos de pantalla guardados**: el último modo confirmado por pantalla queda en `~/.config/openparsec/display-modes.json` y se restaura temporalmente al abrir, sin escribir jamás en la configuración de arranque del escritorio.
@@ -44,17 +46,17 @@ Los hosts usan los servicios de Parsec. Otras PCs, amigos y conexiones salientes
 
 ## 📸 Capturas
 
-> Interfaz GTK 3 en español sobre niri/Wayland con dos monitores (`HDMI-A-1` y `HDMI-A-2`).
+> Interfaz GTK 3 sobre niri/Wayland con dos monitores (`HDMI-A-1` y `HDMI-A-2`).
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/images/dashboard.png" alt="Dashboard" width="100%"><br>
-      <sub><b>Dashboard</b> · estado del host, pantallas y rendimiento en vivo</sub>
+      <img src="docs/images/dashboard.png" alt="Panel" width="100%"><br>
+      <sub><b>Panel</b> · estado del host, botón de encendido, perfiles rápidos, pantallas y rendimiento en vivo</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/images/screens.png" alt="Pantallas" width="100%"><br>
-      <sub><b>Pantallas</b> · modo, FPS, bitrate y códec por monitor</sub>
+      <sub><b>Pantallas</b> · modo, FPS, bitrate y códec por monitor, resoluciones personalizadas plegables</sub>
     </td>
   </tr>
 </table>
@@ -65,11 +67,11 @@ Los hosts usan los servicios de Parsec. Otras PCs, amigos y conexiones salientes
   <tr>
     <td align="center" width="50%">
       <img src="docs/images/profiles.png" alt="Perfiles" width="100%"><br>
-      <sub><b>Perfiles</b> · ajustes rápidos de FPS, bitrate y pantalla dual</sub>
+      <sub><b>Perfiles</b> · preajustes integrados y personalizados en grilla de dos columnas</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/images/sessions.png" alt="Sesiones" width="100%"><br>
-      <sub><b>Sesiones</b> · clientes conectados y desconexión</sub>
+      <sub><b>Sesiones</b> · clientes conectados con pills de rol y estado</sub>
     </td>
   </tr>
 </table>
@@ -80,11 +82,26 @@ Los hosts usan los servicios de Parsec. Otras PCs, amigos y conexiones salientes
   <tr>
     <td align="center" width="50%">
       <img src="docs/images/settings.png" alt="Ajustes" width="100%"><br>
-      <sub><b>Ajustes</b> · idioma, host, portapapeles, cuenta y permisos</sub>
+      <sub><b>Ajustes</b> · idioma, color de acento, host, portapapeles, cuenta y permisos</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/images/guest-approval.png" alt="Aprobación de invitados" width="100%"><br>
       <sub><b>Aprobación de invitados</b> · solicitud con avatar y foto de perfil de Parsec</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/journal.png" alt="Registro" width="100%"><br>
+      <sub><b>Registro</b> · filtro, seguir, actualizar, copiar y contador de líneas</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/accent-emerald.png" alt="Acento esmeralda" width="100%"><br>
+      <sub><b>Colores de acento</b> · cinco temas aplicados en vivo y guardados entre sesiones</sub>
     </td>
   </tr>
 </table>

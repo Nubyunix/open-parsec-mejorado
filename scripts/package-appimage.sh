@@ -3,7 +3,7 @@
 # Usage: scripts/package-appimage.sh [version]   (binaries must already exist in bin/)
 set -eu
 cd "$(dirname "$0")/.."
-version=${1:-0.2.0-mejorado4}
+version=${1:-0.2.0-mejorado5}
 file_version=${2:-0.2.0}
 case "$version" in ''|*[!0-9A-Za-z.+~-]*) echo 'Invalid AppImage version' >&2; exit 2;; esac
 case "$file_version" in ''|*[!0-9A-Za-z.+~-]*) echo 'Invalid AppImage file version' >&2; exit 2;; esac

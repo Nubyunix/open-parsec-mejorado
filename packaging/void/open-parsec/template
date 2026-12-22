@@ -1,8 +1,8 @@
 # Template file for 'open-parsec'
 pkgname=open-parsec
-version=0.2.0.mejorado4
+version=0.2.0.mejorado5
 revision=1
-_ver=0.2.0-mejorado4
+_ver=0.2.0-mejorado5
 wrksrc="open-parsec-mejorado-${_ver}"
 archs="x86_64"
 nocross=yes
@@ -17,7 +17,7 @@ maintainer="Nubyunix <278818735+Nubyunix@users.noreply.github.com>"
 license="MIT"
 homepage="https://github.com/Nubyunix/open-parsec-mejorado"
 distfiles="https://github.com/Nubyunix/open-parsec-mejorado/releases/download/v${_ver}/open-parsec-0.2.0-source.tar.gz"
-checksum=a33897703ea6fb0ed9b096c8047cd2f6cc906297f973753856e1c137a69cf025
+checksum=985ea652680da85d0b730c0bb57cd650ecdba07bfabeb4d816d47fa90ffaa85c
 
 do_build() {
 	cargo build --locked --release -p lowlatd -p open-parsec-probe

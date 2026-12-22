@@ -13,7 +13,7 @@ import urllib.request
 from pathlib import Path
 import gi
 gi.require_version('Gtk', '3.0')
-from gi.repository import Gtk, GLib, Gio, GdkPixbuf, Pango
+from gi.repository import Gtk, GLib, Gio, Gdk, GdkPixbuf, Pango
 try:
     from gi.repository import GLibUnix
 except ImportError:
@@ -23,7 +23,7 @@ from i18n import _
 from host_channel import Channel
 
 LOGO = Path(__file__).with_name('assets') / 'openparsec.png'
-VERSION = '0.2.0-mejorado4'
+VERSION = '0.2.0-mejorado5'
 
 def helper_path(name):
     for directory in ('/usr/libexec', '/usr/local/libexec'):
@@ -53,20 +53,36 @@ BUILTIN = {
     'Weak connection': {'fps': 60, 'fps2': 30, 'bitrate': 8, 'bitrate2': 4, 'codec': 'hevc', 'codec2': 'h264', 'dual': True},
     'Single screen': {'fps': 0, 'fps2': 60, 'bitrate': 30, 'bitrate2': 15, 'codec': 'h264', 'codec2': 'h264', 'dual': False},
 }
-CSS = b'''
+def hex_rgb(value):
+    value = value.lstrip('#')
+    return tuple(int(value[index:index + 2], 16) for index in (0, 2, 4))
+
+
+def mix_hex(first, second, amount):
+    a = hex_rgb(first); b = hex_rgb(second)
+    return '#%02x%02x%02x' % tuple(round(x + (y - x) * amount) for x, y in zip(a, b))
+
+
+def rgba(hex_value, alpha):
+    r, g, b = hex_rgb(hex_value)
+    return f'rgba({r}, {g}, {b}, {alpha})'
+
+
+CSS_TEMPLATE = """
 window, window.background {
-    background-color: #0e1017;
-    background-image: linear-gradient(155deg, #12141e 0%, #0c0e15 100%);
+    background-color: #0b0d14;
+    background-image: linear-gradient(160deg, #111422 0%, #090b11 100%);
     color: #eceef5;
+    font-family: "Inter", "Cantarell", "Noto Sans", "DejaVu Sans", sans-serif;
 }
 headerbar {
-    background-color: #141722;
+    background-color: #0f111a;
     background-image: none;
     border: none;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
     box-shadow: none;
-    min-height: 52px;
-    padding: 4px 10px;
+    min-height: 54px;
+    padding: 4px 12px;
 }
 headerbar .title { font-weight: 700; color: #f7f8fc; }
 headerbar .subtitle { color: #8f98b0; font-size: 11px; }
@@ -81,107 +97,190 @@ headerbar button {
     box-shadow: none;
 }
 headerbar button:hover { background-color: rgba(255, 255, 255, 0.12); }
-headerbar button.primary {
-    background-image: linear-gradient(135deg, #8b5cf6, #6366f1);
-    border-color: transparent;
-    color: #ffffff;
+.header-title { font-size: 14px; font-weight: 700; color: #f7f8fc; }
+.header-sub { font-size: 11px; color: #8f98b0; }
+.header-pill {
+    background-color: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 10px;
+    font-weight: 700;
+    color: #c7cde0;
 }
+.status-dot { font-size: 11px; color: #64748b; }
 .sidebar {
-    background-color: #12141d;
-    border-right: 1px solid rgba(255, 255, 255, 0.06);
-    padding: 16px 0 14px 0;
+    background-color: #0e1019;
+    border-left: 1px solid rgba(255, 255, 255, 0.06);
+    padding: 16px 12px 14px 12px;
 }
-.brand { padding: 2px 18px 14px 18px; }
-.brand-name { font-size: 15px; font-weight: 700; color: #f7f8fc; }
-.brand-sub { font-size: 9px; font-weight: 700; color: #8f98b0; }
+.side-dock {
+    background-image: linear-gradient(160deg, @A1_16@, rgba(255, 255, 255, 0.015));
+    border: 1px solid @A1_22@;
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 14px;
+}
+.side-dock-title { font-size: 9px; font-weight: 700; color: @A1_LIGHT@; }
+.side-dock-host { font-size: 14px; font-weight: 700; color: #f7f8fc; }
+.side-dock-status { font-size: 11px; color: #9aa3bb; }
 .nav { background: transparent; }
 .nav row {
     background-color: transparent;
-    border-left: 3px solid transparent;
+    border-right: 3px solid transparent;
     border-radius: 10px;
-    margin: 3px 10px;
+    margin: 2px 0;
     color: #a7afc6;
 }
 .nav row:hover { background-color: rgba(255, 255, 255, 0.05); color: #f3f5fb; }
 .nav row:selected {
-    background-image: linear-gradient(90deg, rgba(139, 92, 246, 0.30), rgba(99, 102, 241, 0.10));
-    border-left: 3px solid #9b8cff;
+    background-image: linear-gradient(270deg, @A1_30@, @A1_06@);
+    border-right: 3px solid @A1_LIGHT@;
     color: #ffffff;
 }
+.nav-content { padding: 9px 12px 9px 12px; }
 .nav-label { font-weight: 600; }
-.side-foot { margin: 8px 14px 0 14px; padding: 12px 4px 0 4px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.nav-badge {
+    background-color: @A1@;
+    color: #ffffff;
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 10px;
+    font-weight: 700;
+}
+.side-foot { margin: 10px 4px 0 4px; padding: 12px 4px 0 4px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
 .side-version { font-size: 10px; color: #7f89a3; font-weight: 600; }
+.swatch {
+    padding: 0;
+    min-width: 20px;
+    min-height: 20px;
+    border-radius: 999px;
+    border: 2px solid rgba(255, 255, 255, 0.14);
+    background-image: none;
+    box-shadow: none;
+}
+.swatch:hover { border-color: rgba(255, 255, 255, 0.45); }
+.swatch-active { border: 2px solid #ffffff; }
+.swatch-violet { background-color: #8b5cf6; }
+.swatch-blue { background-color: #3b82f6; }
+.swatch-emerald { background-color: #10b981; }
+.swatch-amber { background-color: #f59e0b; }
+.swatch-rose { background-color: #f43f5e; }
 .card {
-    background-color: #181b26;
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.028), rgba(255, 255, 255, 0));
+    background-color: #151823;
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0));
     border: 1px solid rgba(255, 255, 255, 0.07);
     border-radius: 16px;
     padding: 18px 20px;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
 }
 .hero {
-    background-image: linear-gradient(135deg, #261c52 0%, #1b1d37 55%, #15202f 100%);
-    border: 1px solid rgba(155, 140, 255, 0.30);
+    background-image: linear-gradient(135deg, @A1_30@ 0%, #191c30 55%, #121826 100%);
+    border: 1px solid @A1_35@;
     padding: 22px 24px;
 }
-.hero-title { font-size: 24px; font-weight: 800; color: #ffffff; }
-.hero-eyebrow { font-size: 10px; font-weight: 700; color: #b9a8ff; }
+.hero-title { font-size: 25px; font-weight: 800; color: #ffffff; }
+.hero-eyebrow { font-size: 10px; font-weight: 700; color: @A1_LIGHT@; }
 .logo-badge {
     background-color: rgba(255, 255, 255, 0.07);
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 18px;
     padding: 8px;
 }
+.power {
+    min-width: 68px;
+    min-height: 68px;
+    padding: 0;
+    border-radius: 38px;
+    background-image: linear-gradient(135deg, @A1@, @A2@);
+    border: 4px solid @A1_22@;
+    color: #ffffff;
+    box-shadow: none;
+}
+.power:hover { background-image: linear-gradient(135deg, @A1_LIGHT@, @A2@); }
+.power-off {
+    background-image: none;
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 4px solid rgba(255, 255, 255, 0.09);
+    color: #dfe3ef;
+}
+.power-off:hover { background-color: rgba(255, 255, 255, 0.11); }
+.power-caption { font-size: 10px; font-weight: 700; color: #a7afc6; }
 .screen-card {
-    background-color: #181b26;
-    background-image: linear-gradient(160deg, rgba(139, 92, 246, 0.09), rgba(255, 255, 255, 0) 60%);
+    background-color: #151823;
+    background-image: linear-gradient(160deg, @A1_10@, rgba(255, 255, 255, 0) 60%);
     border: 1px solid rgba(255, 255, 255, 0.07);
     border-radius: 16px;
     padding: 16px 18px;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
 }
 .inset {
-    background-color: #12151f;
+    background-color: #10131c;
     border: 1px solid rgba(255, 255, 255, 0.06);
     border-radius: 12px;
     padding: 14px;
 }
 .stat {
-    background-color: #12151f;
+    background-color: #10131c;
     border: 1px solid rgba(255, 255, 255, 0.06);
     border-radius: 12px;
     padding: 12px 14px;
 }
 .toolbar {
-    background-color: #181b26;
+    background-color: #151823;
     border: 1px solid rgba(255, 255, 255, 0.07);
-    border-radius: 13px;
+    border-radius: 14px;
     padding: 12px 14px;
 }
 .pending-card {
     background-image: linear-gradient(135deg, rgba(251, 191, 36, 0.10), rgba(255, 255, 255, 0));
     border-color: rgba(251, 191, 36, 0.32);
 }
-.eyebrow { font-size: 10px; font-weight: 700; color: #a5b4fc; }
-.title { font-size: 23px; font-weight: 700; color: #f7f8fc; }
+.eyebrow { font-size: 10px; font-weight: 700; color: @A1_LIGHT@; }
+.title { font-size: 24px; font-weight: 700; color: #f7f8fc; }
 .heading { font-size: 15px; font-weight: 700; color: #f2f4fa; }
 .dim { color: #9aa3bb; font-size: 12px; }
 .field-label { color: #cdd4e6; font-weight: 600; }
-.value { font-size: 23px; font-weight: 700; color: #c4b5fd; }
+.value { font-size: 22px; font-weight: 700; color: @A1_LIGHT@; }
 .value-small { font-size: 16px; font-weight: 600; color: #e4e7f2; }
 .ok { color: #4ade80; }
 .warn { color: #fbbf24; }
 .off { color: #f87171; }
+.pill {
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 10px;
+    font-weight: 700;
+}
+.pill-accent { background-color: @A1_22@; color: @A1_LIGHT@; }
+.pill-muted { background-color: rgba(255, 255, 255, 0.06); color: #a7afc6; }
+.pill-ok { background-color: rgba(74, 222, 128, 0.14); color: #86efac; }
+.pill-warn { background-color: rgba(251, 191, 36, 0.14); color: #fcd34d; }
+.empty-state { padding: 36px 24px; }
+.empty-title { font-size: 17px; font-weight: 700; color: #f2f4fa; }
+.expander-toggle {
+    padding: 6px 12px;
+    font-size: 12px;
+}
 .statusbar {
-    background-color: #12141d;
+    background-color: #0f111a;
     border-top: 1px solid rgba(255, 255, 255, 0.06);
     padding: 8px 22px;
     color: #9aa3bb;
     font-size: 11px;
 }
+.version-chip {
+    background-color: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-size: 10px;
+    font-weight: 600;
+    color: #8f98b0;
+}
 button {
     background-image: none;
-    background-color: #252a3a;
+    background-color: #222738;
     border: 1px solid rgba(255, 255, 255, 0.08);
     color: #e6e9f4;
     padding: 8px 16px;
@@ -191,23 +290,25 @@ button {
     text-shadow: none;
     -gtk-icon-shadow: none;
 }
-button:hover { background-color: #2f3548; border-color: rgba(255, 255, 255, 0.15); }
-button:active { background-color: #1f2432; }
+button:hover { background-color: #2c3247; border-color: rgba(255, 255, 255, 0.15); }
+button:active { background-color: #1c2130; }
 button.primary {
-    background-image: linear-gradient(135deg, #8b5cf6, #6366f1);
+    background-image: linear-gradient(135deg, @A1@, @A2@);
     border-color: transparent;
     color: #ffffff;
 }
-button.primary:hover { background-image: linear-gradient(135deg, #9b70ff, #7477ff); }
+button.primary:hover { background-image: linear-gradient(135deg, @A1_LIGHT@, @A2@); }
 button.danger {
     background-color: rgba(248, 113, 113, 0.10);
     border-color: rgba(248, 113, 113, 0.28);
     color: #fca5a5;
 }
 button.danger:hover { background-color: rgba(248, 113, 113, 0.18); }
+button.segment { padding: 6px 12px; font-size: 12px; }
+button.segment-active { background-image: linear-gradient(135deg, @A1@, @A2@); border-color: transparent; color: #ffffff; }
 button:disabled { opacity: 0.42; }
 entry, spinbutton, combobox button {
-    background-color: #10131c;
+    background-color: #0d1018;
     background-image: none;
     border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 9px;
@@ -215,37 +316,67 @@ entry, spinbutton, combobox button {
     padding: 6px 10px;
     box-shadow: none;
 }
-entry:focus, spinbutton:focus, combobox button:focus { border-color: #8b5cf6; }
+entry:focus, spinbutton:focus, combobox button:focus { border-color: @A1@; }
 spinbutton entry { border: none; background-color: transparent; padding: 0; }
 spinbutton button { padding: 0 7px; background-color: rgba(255, 255, 255, 0.05); border: none; }
 combobox arrow { color: #9aa3bb; min-width: 14px; min-height: 14px; }
 checkbutton { color: #dfe3ef; }
+checkbutton check {
+    background-color: #0d1018;
+    background-image: none;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 5px;
+    color: #ffffff;
+    -gtk-icon-shadow: none;
+    box-shadow: none;
+}
+checkbutton check:checked {
+    background-image: linear-gradient(135deg, @A1@, @A2@);
+    border-color: transparent;
+    color: #ffffff;
+}
 switch {
     background-color: #2a3042;
     border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 999px;
 }
-switch:checked { background-image: linear-gradient(135deg, #8b5cf6, #6366f1); border-color: transparent; }
+switch:checked { background-image: linear-gradient(135deg, @A1@, @A2@); border-color: transparent; }
 switch slider { background-color: #f8fafc; border-radius: 999px; border: none; }
-textview, textview text { background-color: #0c0f16; color: #d7dcec; font-family: monospace; font-size: 11px; }
-.journal-frame { background-color: #0c0f16; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 12px; }
+textview, textview text { background-color: #0b0e15; color: #d7dcec; font-family: monospace; font-size: 11px; }
+.journal-frame { background-color: #0b0e15; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 12px; }
 scrollbar slider { background-color: rgba(255, 255, 255, 0.14); border-radius: 999px; min-width: 6px; min-height: 6px; }
 scrollbar slider:hover { background-color: rgba(255, 255, 255, 0.26); }
 infobar.pending revealer > box {
-    background-image: linear-gradient(135deg, rgba(139, 92, 246, 0.24), rgba(251, 191, 36, 0.10));
+    background-image: linear-gradient(135deg, @A1_28@, rgba(251, 191, 36, 0.10));
     background-color: #1d1a33;
-    border: 1px solid rgba(155, 140, 255, 0.35);
+    border: 1px solid @A1_35@;
     border-radius: 12px;
     padding: 8px 12px;
     margin: 14px 26px 0 26px;
     color: #ffffff;
 }
 infobar.pending button { padding: 6px 14px; }
-messagedialog { background-color: #181b26; }
-menu, .menu, popover { background-color: #1a1e2b; color: #e8ebf5; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; }
-menuitem:hover { background-color: rgba(139, 92, 246, 0.25); }
-tooltip { background-color: #10131c; color: #e8ebf5; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.1); }
-'''
+messagedialog { background-color: #151823; }
+menu, .menu, popover { background-color: #181c29; color: #e8ebf5; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; }
+menuitem:hover { background-color: @A1_25@; }
+tooltip { background-color: #0d1018; color: #e8ebf5; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.1); }
+"""
+
+
+def build_css(accent):
+    _name, first, second = i18n.ACCENTS.get(accent, i18n.ACCENTS['violet'])
+    tokens = {
+        '@A1@': first,
+        '@A2@': second,
+        '@A1_LIGHT@': mix_hex(first, '#ffffff', 0.48),
+    }
+    for alpha, label in ((0.06, '06'), (0.10, '10'), (0.16, '16'), (0.22, '22'), (0.25, '25'),
+                         (0.28, '28'), (0.30, '30'), (0.35, '35')):
+        tokens['@A1_' + label + '@'] = rgba(first, alpha)
+    css = CSS_TEMPLATE
+    for key, value in tokens.items():
+        css = css.replace(key, value)
+    return css.encode()
 
 
 def run(argv, timeout=8):
@@ -376,10 +507,59 @@ class Stats:
         return result
 
 
+class Sparkline(Gtk.DrawingArea):
+    """Small area chart of the last NVENC load samples."""
+
+    def __init__(self, accent):
+        super().__init__()
+        self.values = []
+        self.accent = accent
+        self.set_size_request(190, 48)
+        self.connect('draw', self.on_draw)
+
+    def set_accent(self, accent):
+        self.accent = accent
+        self.queue_draw()
+
+    def push(self, value):
+        if value is None:
+            return
+        self.values = (self.values + [max(0.0, min(100.0, float(value)))])[-40:]
+        self.queue_draw()
+
+    def on_draw(self, widget, cr):
+        width = widget.get_allocated_width(); height = widget.get_allocated_height()
+        cr.set_source_rgba(1, 1, 1, 0.035)
+        cr.rectangle(0, 0, width, height)
+        cr.fill()
+        if len(self.values) < 2:
+            return False
+        r, g, b = hex_rgb(self.accent)
+        count = len(self.values); step = width / (count - 1)
+        points = [(index * step, height - 4 - (value / 100.0) * (height - 8)) for index, value in enumerate(self.values)]
+        cr.move_to(points[0][0], height)
+        for x, y in points:
+            cr.line_to(x, y)
+        cr.line_to(points[-1][0], height)
+        cr.close_path()
+        cr.set_source_rgba(r / 255.0, g / 255.0, b / 255.0, 0.18)
+        cr.fill()
+        cr.move_to(*points[0])
+        for point in points[1:]:
+            cr.line_to(*point)
+        cr.set_source_rgba(r / 255.0, g / 255.0, b / 255.0, 0.95)
+        cr.set_line_width(2.0)
+        cr.stroke()
+        cr.arc(points[-1][0] - 2, points[-1][1], 3.0, 0, 6.28318)
+        cr.fill()
+        return False
+
+
 class App(Gtk.Application):
     def __init__(self):
         super().__init__(application_id='org.openparsec.Desktop', flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.directory = Path(GLib.get_user_config_dir()) / 'openparsec'
+        self.accent = i18n.load_accent()
         self.state = {}; self.online = False; self.stats = {}
         self.config = control.load(self.directory); self.applied = dict(self.config)
         self.loading = False; self.seen_state = False; self.connected = set(); self.guest_names = {}; self.guest_signature = None
@@ -408,19 +588,28 @@ class App(Gtk.Application):
             action.connect('activate', lambda _a, param, key=field: self.request({key: param.get_string()}))
             self.add_action(action)
         self.window = Gtk.ApplicationWindow(application=self, title='Open Parsec')
-        self.window.set_icon_from_file(str(LOGO)); self.window.set_default_size(1120, 780)
-        self.window.set_size_request(920, 620)
+        self.window.set_icon_from_file(str(LOGO)); self.window.set_default_size(1180, 800)
+        self.window.set_size_request(980, 660)
         self.window.connect('delete-event', self.on_delete)
         self.window.connect('notify::visible', lambda *_a: self.watch_stats())
-        css = Gtk.CssProvider(); css.load_from_data(CSS)
-        Gtk.StyleContext.add_provider_for_screen(self.window.get_screen(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.css_provider = Gtk.CssProvider()
+        self.apply_css()
+        Gtk.StyleContext.add_provider_for_screen(self.window.get_screen(), self.css_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
-        header = Gtk.HeaderBar(show_close_button=True, title='Open Parsec', subtitle=_('Starting the host service...'))
+        header = Gtk.HeaderBar(show_close_button=True, title='Open Parsec')
         self.header = header; self.window.set_titlebar(header)
-        self.service_button = Gtk.Button(label=_('Start')); self.service_button.get_style_context().add_class('primary')
-        self.service_button.connect('clicked', lambda *_a: self.toggle_service())
-        header.pack_end(self.service_button)
-        restart = Gtk.Button(label=_('Restart')); restart.connect('clicked', lambda *_a: self.service('restart')); header.pack_end(restart)
+        badge = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER); badge.get_style_context().add_class('header-pill')
+        self.header_dot = Gtk.Label(label='\u25cf'); self.header_dot.get_style_context().add_class('status-dot')
+        self.header_badge = Gtk.Label(label=_('Connecting\u2026'))
+        badge.pack_start(self.header_dot, False, False, 0); badge.pack_start(self.header_badge, False, False, 0)
+        header.pack_start(badge)
+        title_box = Gtk.Box(spacing=10, valign=Gtk.Align.CENTER)
+        title_box.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(LOGO), 24, 24, True)), False, False, 0)
+        titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        title = Gtk.Label(label='Open Parsec', xalign=0); title.get_style_context().add_class('header-title'); titles.pack_start(title, False, False, 0)
+        self.header_sub = Gtk.Label(label=_('Starting the host service...'), xalign=0); self.header_sub.get_style_context().add_class('header-sub'); titles.pack_start(self.header_sub, False, False, 0)
+        title_box.pack_start(titles, False, False, 0)
+        header.set_custom_title(title_box)
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); outer.get_style_context().add_class('main'); self.window.add(outer)
         self.pending = Gtk.InfoBar(message_type=Gtk.MessageType.INFO, show_close_button=False)
@@ -433,36 +622,53 @@ class App(Gtk.Application):
         outer.pack_start(self.pending, False, False, 0)
 
         body = Gtk.Box(); outer.pack_start(body, True, True, 0)
-        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); side.get_style_context().add_class('sidebar'); side.set_size_request(228, -1)
-        body.pack_start(side, False, False, 0)
-        brand = Gtk.Box(spacing=10); brand.get_style_context().add_class('brand')
-        brand.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(LOGO), 30, 30, True)), False, False, 0)
-        brand_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        brand_name = Gtk.Label(label='Open Parsec', xalign=0); brand_name.get_style_context().add_class('brand-name'); brand_text.pack_start(brand_name, False, False, 0)
-        brand_sub = Gtk.Label(label=_('HOST CONTROL'), xalign=0); brand_sub.get_style_context().add_class('brand-sub'); brand_text.pack_start(brand_sub, False, False, 0)
-        brand.pack_start(brand_text, True, True, 0); side.pack_start(brand, False, False, 0)
+        self.stack = Gtk.Stack(); self.stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT); self.stack.set_transition_duration(180)
+        self.stack.set_hexpand(True); self.stack.set_vexpand(True)
+        body.pack_start(self.stack, True, True, 0)
+
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); side.get_style_context().add_class('sidebar'); side.set_size_request(252, -1)
+        body.pack_end(side, False, False, 0)
+        dock = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); dock.get_style_context().add_class('side-dock')
+        dock_top = Gtk.Box(spacing=6); dock.pack_start(dock_top, False, False, 0)
+        self.side_dot = Gtk.Label(label='\u25cf'); self.side_dot.get_style_context().add_class('status-dot'); dock_top.pack_start(self.side_dot, False, False, 0)
+        dock_title = Gtk.Label(label=_('HOST CONTROL'), xalign=0); dock_title.get_style_context().add_class('side-dock-title'); dock_top.pack_start(dock_title, False, False, 0)
+        host_name = self.config['name'] if self.config['name'] != 'Open Parsec' else socket.gethostname()
+        self.side_host = Gtk.Label(label=host_name, xalign=0); self.side_host.get_style_context().add_class('side-dock-host'); self.side_host.set_ellipsize(Pango.EllipsizeMode.END); dock.pack_start(self.side_host, False, False, 0)
+        self.side_status = Gtk.Label(label=_('Connecting\u2026'), xalign=0); self.side_status.get_style_context().add_class('side-dock-status'); self.side_status.set_line_wrap(True); dock.pack_start(self.side_status, False, False, 0)
+        controls = Gtk.Box(spacing=8); dock.pack_start(controls, False, False, 4)
+        self.service_button = Gtk.Button(label=_('Start')); self.service_button.get_style_context().add_class('primary'); self.service_button.set_hexpand(True)
+        self.service_button.connect('clicked', lambda *_a: self.toggle_service()); controls.pack_start(self.service_button, True, True, 0)
+        restart = Gtk.Button.new_from_icon_name('view-refresh-symbolic', Gtk.IconSize.MENU)
+        restart.set_tooltip_text(_('Restart the service')); restart.connect('clicked', lambda *_a: self.service('restart')); controls.pack_start(restart, False, False, 0)
+        side.pack_start(dock, False, False, 0)
+
         self.nav = Gtk.ListBox(selection_mode=Gtk.SelectionMode.BROWSE, activate_on_single_click=True)
         self.nav.get_style_context().add_class('nav')
         self.nav.connect('row-selected', self.on_nav_selected)
         side.pack_start(self.nav, False, False, 0)
-        foot = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4); foot.get_style_context().add_class('side-foot')
+
+        foot = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); foot.get_style_context().add_class('side-foot')
+        accent_row = Gtk.Box(spacing=6)
+        accent_label = Gtk.Label(label=_('Accent color'), xalign=0); accent_label.get_style_context().add_class('dim'); accent_label.set_hexpand(True); accent_row.pack_start(accent_label, True, True, 0)
+        self.side_swatches = []
+        for code in i18n.ACCENTS: self.swatch_button(accent_row, code, self.side_swatches)
+        foot.pack_start(accent_row, False, False, 0)
         version_label = Gtk.Label(label='Open Parsec ' + VERSION, xalign=0); version_label.get_style_context().add_class('side-version'); foot.pack_start(version_label, False, False, 0)
         self.text(foot, _('The host runs only while this window is open.'), 'dim')
         side.pack_end(foot, False, False, 0)
 
-        self.stack = Gtk.Stack(); self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE); self.stack.set_transition_duration(140)
-        self.stack.set_hexpand(True); self.stack.set_vexpand(True)
-        body.pack_start(self.stack, True, True, 0)
-        self.page_rows = {}
-        self.message = Gtk.Label(xalign=0, wrap=True); self.message.get_style_context().add_class('dim')
+        self.page_rows = {}; self.nav_badges = {}; self.page_keys = []; self.current_page = 'home'
+        self.message = Gtk.Label(xalign=0, wrap=True); self.message.get_style_context().add_class('dim'); self.message.set_hexpand(True)
         statusbar = Gtk.Box(spacing=8); statusbar.get_style_context().add_class('statusbar')
         statusbar.pack_start(Gtk.Image.new_from_icon_name('dialog-information-symbolic', Gtk.IconSize.MENU), False, False, 0)
         statusbar.pack_start(self.message, True, True, 0)
+        version_chip = Gtk.Label(label='v' + VERSION); version_chip.get_style_context().add_class('version-chip'); statusbar.pack_end(version_chip, False, False, 0)
         outer.pack_end(statusbar, False, False, 0)
 
         self.dashboard_page(); self.screens_page(); self.profiles_page()
         self.sessions_page(); self.journal_page(); self.settings_page()
         self.nav.select_row(self.page_rows['home'])
+        self.update_swatches()
         self.tray()
         self.stats_reader = Stats(self.render_stats)
         self.channel = Channel(lambda online, state: GLib.idle_add(self.render, online, state))
@@ -472,7 +678,18 @@ class App(Gtk.Application):
 
     def on_nav_selected(self, _box, row):
         key = getattr(row, 'page_key', None) if row is not None else None
-        if key and hasattr(self, 'stack'): self.stack.set_visible_child_name(key)
+        if not key or not hasattr(self, 'stack'): return
+        keys = getattr(self, 'page_keys', [])
+        previous = getattr(self, 'current_page', key)
+        if key != previous and key in keys and previous in keys:
+            forward = keys.index(key) > keys.index(previous)
+            self.stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT if forward else Gtk.StackTransitionType.SLIDE_RIGHT)
+        self.current_page = key
+        self.stack.set_visible_child_name(key)
+
+    def select_page(self, key):
+        row = getattr(self, 'page_rows', {}).get(key)
+        if row is not None: self.nav.select_row(row)
 
     def page(self, title, key, icon):
         scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
@@ -485,11 +702,14 @@ class App(Gtk.Application):
         heading = Gtk.Label(label=title, xalign=0); heading.get_style_context().add_class('title'); head.pack_start(heading, False, False, 0)
         box.pack_start(head, False, False, 0)
         row = Gtk.ListBoxRow(); row.page_key = key
-        content = Gtk.Box(spacing=12, margin_start=16, margin_end=12, margin_top=9, margin_bottom=9)
+        content = Gtk.Box(spacing=12); content.get_style_context().add_class('nav-content')
         icon_widget = Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.MENU); icon_widget.get_style_context().add_class('nav-icon')
         label = Gtk.Label(label=title, xalign=0); label.get_style_context().add_class('nav-label')
         content.pack_start(icon_widget, False, False, 0); content.pack_start(label, True, True, 0)
+        badge = Gtk.Label(label=''); badge.get_style_context().add_class('nav-badge'); badge.set_no_show_all(True)
+        content.pack_end(badge, False, False, 0); self.nav_badges[key] = badge
         row.add(content); self.nav.add(row); self.page_rows[key] = row
+        if key not in self.page_keys: self.page_keys.append(key)
         return box
 
     def card(self, parent, title=None, subtitle=None, style=None):
@@ -512,8 +732,8 @@ class App(Gtk.Application):
         if style: button.get_style_context().add_class(style)
         box.pack_start(button, False, False, 0); return button
 
-    def row(self, grid, line, title, widget, hint=None):
-        label = Gtk.Label(label=title, xalign=0); label.set_size_request(190, -1); label.get_style_context().add_class('field-label')
+    def row(self, grid, line, title, widget, hint=None, label_width=170):
+        label = Gtk.Label(label=title, xalign=0); label.set_size_request(label_width, -1); label.get_style_context().add_class('field-label')
         grid.attach(label, 0, line, 1, 1)
         widget.set_hexpand(True); grid.attach(widget, 1, line, 1, 1)
         if hint:
@@ -524,6 +744,39 @@ class App(Gtk.Application):
 
     def tell(self, text):
         if hasattr(self, 'message'): self.message.set_text(text)
+
+    def apply_css(self):
+        self.css_provider.load_from_data(build_css(self.accent))
+
+    def swatch_button(self, parent, code, store):
+        button = Gtk.Button()
+        button.set_size_request(22, 22)
+        button.set_valign(Gtk.Align.CENTER)
+        context = button.get_style_context()
+        context.add_class('swatch'); context.add_class('swatch-' + code)
+        button.set_tooltip_text(_(i18n.ACCENTS[code][0]))
+        button.connect('clicked', lambda *_a, c=code: self.set_accent(c))
+        parent.pack_start(button, False, False, 0)
+        store.append((code, button))
+        return button
+
+    def update_swatches(self):
+        for store_name in ('side_swatches', 'setting_swatches'):
+            for code, button in getattr(self, store_name, []):
+                context = button.get_style_context()
+                if code == self.accent: context.add_class('swatch-active')
+                else: context.remove_class('swatch-active')
+        if hasattr(self, 'accent_name'):
+            self.accent_name.set_text(_(i18n.ACCENTS[self.accent][0]))
+
+    def set_accent(self, code):
+        if code not in i18n.ACCENTS or code == self.accent: return
+        self.accent = code
+        i18n.save_accent(code)
+        self.apply_css()
+        if hasattr(self, 'sparkline'): self.sparkline.set_accent(i18n.ACCENTS[code][1])
+        self.update_swatches()
+        self.tell(_('Accent color: {}').format(_(i18n.ACCENTS[code][0])))
 
     # ---------- lifecycle ----------
     def on_delete(self, *_args):
@@ -753,7 +1006,9 @@ class App(Gtk.Application):
     def applied_done(self, code, output):
         if code == 0:
             self.applied = dict(self.config); self.tell(_('Settings applied, service restarted.'))
-            self.hostname.set_text(self.config['name'])
+            shown = self.config['name'] if self.config['name'] != 'Open Parsec' else socket.gethostname()
+            self.hostname.set_text(shown)
+            if hasattr(self, 'side_host'): self.side_host.set_text(shown)
         else:
             self.tell(_('Could not apply: {}').format(last_line(output)))
         self.refresh_dirty(); self.update_dashboard_screens(); self.render(self.online, self.state)
@@ -800,9 +1055,9 @@ class App(Gtk.Application):
     # ---------- dashboard ----------
     def dashboard_page(self):
         box = self.page(_('Dashboard'), 'home', 'go-home-symbolic')
-        hero = self.card(box, style='hero'); top = Gtk.Box(spacing=16); hero.pack_start(top, False, False, 0)
-        logo = Gtk.Box(); logo.get_style_context().add_class('logo-badge')
-        logo.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(LOGO), 56, 56, True)), False, False, 0)
+        hero = self.card(box, style='hero'); top = Gtk.Box(spacing=18); hero.pack_start(top, False, False, 0)
+        logo = Gtk.Box(); logo.get_style_context().add_class('logo-badge'); logo.set_valign(Gtk.Align.CENTER)
+        logo.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(LOGO), 58, 58, True)), False, False, 0)
         top.pack_start(logo, False, False, 0)
         names = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4); top.pack_start(names, True, True, 0)
         self.text(names, _('HOST STATUS'), 'hero-eyebrow')
@@ -811,21 +1066,49 @@ class App(Gtk.Application):
         self.hostname.get_style_context().add_class('hero-title'); names.pack_start(self.hostname, False, False, 0)
         self.status = self.text(names, _('Connecting to the service…'), 'dim')
         self.clip_status = self.text(names, '', 'dim')
-        self.button(top, _('Parsec client'), self.open_parsec).set_valign(Gtk.Align.CENTER)
+        actions = Gtk.Box(spacing=10); names.pack_start(actions, False, False, 6)
+        self.button(actions, _('Parsec client'), self.open_parsec)
+        self.button(actions, _('Screens'), lambda: self.select_page('screens'))
+        power_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); power_box.set_valign(Gtk.Align.CENTER); top.pack_end(power_box, False, False, 0)
+        self.power_button = Gtk.Button(); self.power_button.get_style_context().add_class('power')
+        self.power_button.set_tooltip_text(_('Start or stop the host service'))
+        self.power_icon = Gtk.Image.new_from_icon_name('media-playback-stop-symbolic', Gtk.IconSize.LARGE_TOOLBAR); self.power_icon.set_pixel_size(30)
+        self.power_button.add(self.power_icon); self.power_button.connect('clicked', lambda *_a: self.toggle_service())
+        power_box.pack_start(self.power_button, False, False, 0)
+        self.power_caption = Gtk.Label(label=_('Running')); self.power_caption.get_style_context().add_class('power-caption'); power_box.pack_start(self.power_caption, False, False, 0)
+
+        quick = self.card(box, _('Quick profiles'), _('Apply a profile to every stream in one click.'))
+        self.quick_profiles = Gtk.FlowBox(); self.quick_profiles.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.quick_profiles.set_max_children_per_line(4); self.quick_profiles.set_homogeneous(True)
+        self.quick_profiles.set_column_spacing(8); self.quick_profiles.set_row_spacing(8)
+        quick.pack_start(self.quick_profiles, False, False, 0)
+        self.fill_quick_profiles()
 
         screens = Gtk.Box(spacing=16, homogeneous=True); box.pack_start(screens, False, False, 0)
         self.screen_cards = []
         for _screen in SCREENS:
             card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); card.get_style_context().add_class('screen-card')
             screens.pack_start(card, True, True, 0)
-            title = Gtk.Label(xalign=0); title.get_style_context().add_class('heading'); card.pack_start(title, False, False, 0)
+            head = Gtk.Box(spacing=8)
+            head.pack_start(Gtk.Image.new_from_icon_name('video-display-symbolic', Gtk.IconSize.MENU), False, False, 0)
+            title = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END); title.get_style_context().add_class('heading'); head.pack_start(title, True, True, 0)
+            card.pack_start(head, False, False, 0)
             labels = {'title': title, 'mode': self.text(card, '', 'dim'), 'live': Gtk.Label(xalign=0),
                       'target': self.text(card, '', 'dim'), 'sent': self.text(card, '', 'dim')}
             labels['live'].get_style_context().add_class('value'); card.pack_start(labels['live'], False, False, 4)
-            card.reorder_child(labels['live'], 2)
+            card.reorder_child(labels['live'], 1)
             self.screen_cards.append(labels)
 
-        stats = self.card(box, _('Live performance'), _('Refreshed every 2 seconds while the window is open.'))
+        stats = self.card(box)
+        stats_head = Gtk.Box(spacing=12); stats.pack_start(stats_head, False, False, 0)
+        stats_titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); stats_titles.set_hexpand(True)
+        title_label = Gtk.Label(label=_('Live performance'), xalign=0); title_label.get_style_context().add_class('heading'); stats_titles.pack_start(title_label, False, False, 0)
+        self.text(stats_titles, _('Refreshed every 2 seconds while the window is open.'), 'dim')
+        stats_head.pack_start(stats_titles, True, True, 0)
+        chart = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.sparkline = Sparkline(i18n.ACCENTS[self.accent][1]); chart.pack_start(self.sparkline, False, False, 0)
+        caption = Gtk.Label(label=_('Last 80 seconds'), xalign=1); caption.get_style_context().add_class('dim'); chart.pack_start(caption, False, False, 0)
+        stats_head.pack_end(chart, False, False, 0)
         grid = Gtk.Box(spacing=12, homogeneous=True); stats.pack_start(grid, False, False, 0)
         self.stat_values = {}
         for key, title in (('nvenc', 'NVENC load'), ('encode_ms', 'Encoding'), ('rtt', 'Network latency'),
@@ -847,6 +1130,7 @@ class App(Gtk.Application):
         for labels, (fps_key, rate_key, codec_key, connector, _drm, role) in zip(self.screen_cards, SCREENS):
             monitor = found.get(connector)
             labels['title'].set_text(f"{_(role)}  ·  {connector}" + (f"  ·  {monitor['name']}" if monitor else ''))
+            labels['title'].set_tooltip_text(labels['title'].get_text())
             labels['mode'].set_text(_('Screen mode: {}').format(mode_text(monitor and monitor['current'])))
             off = fps_key == 'fps2' and not self.applied['dual']
             labels['target'].set_text(_('Streaming off') if off else _('Target: {}  ·  {} Mbit/s max.  ·  {}').format(
@@ -860,6 +1144,7 @@ class App(Gtk.Application):
         for labels, key in zip(self.screen_cards, ('mbps', 'mbps2')):
             value = stats.get(key)
             labels['sent'].set_text(_('Sent: {}').format('—' if value is None else f'{value:.1f} Mbit/s'))
+        if hasattr(self, 'sparkline'): self.sparkline.push(stats.get('nvenc'))
 
     def watch_stats(self):
         if hasattr(self, 'stats_reader'):
@@ -869,6 +1154,7 @@ class App(Gtk.Application):
     def screens_page(self):
         box = self.page(_('Screens'), 'screens', 'video-display-symbolic')
         intro = Gtk.Box(spacing=12); intro.get_style_context().add_class('toolbar'); box.pack_start(intro, False, False, 0)
+        intro.pack_start(Gtk.Image.new_from_icon_name('video-display-symbolic', Gtk.IconSize.MENU), False, False, 0)
         label = self.text(intro, _('Mode of each screen, and the FPS, bitrate and codec of each stream. A stream never goes above its screen’s refresh rate.'), 'dim')
         label.set_hexpand(True); label.set_halign(Gtk.Align.START)
         self.button(intro, _('Reload screens'), self.fill_screens).set_valign(Gtk.Align.CENTER)
@@ -882,13 +1168,17 @@ class App(Gtk.Application):
         for fps_key, rate_key, codec_key, connector, drm, role in SCREENS:
             monitor = found.get(connector)
             card = self.card(self.screens_box, style='screen-card')
-            head = Gtk.Box(spacing=12); card.pack_start(head, False, False, 0)
+            head = Gtk.Box(spacing=10); card.pack_start(head, False, False, 0)
+            head.pack_start(Gtk.Image.new_from_icon_name('video-display-symbolic', Gtk.IconSize.MENU), False, False, 0)
             title = Gtk.Label(label=f"{_(role)}  ·  {connector}  ·  " + (monitor['name'] if monitor else _('not detected')), xalign=0)
             title.get_style_context().add_class('heading'); head.pack_start(title, True, True, 0)
             if fps_key == 'fps2':
                 switch = Gtk.Switch(active=self.config['dual'], valign=Gtk.Align.CENTER)
                 switch.connect('notify::active', lambda s, _p: self.change('dual', s.get_active()))
                 head.pack_end(switch, False, False, 0); head.pack_end(Gtk.Label(label=_('Stream this screen')), False, False, 0)
+            if monitor and monitor.get('current'):
+                badge = Gtk.Label(label=mode_text(monitor['current'])); badge.get_style_context().add_class('pill'); badge.get_style_context().add_class('pill-accent'); badge.set_valign(Gtk.Align.CENTER)
+                head.pack_end(badge, False, False, 0)
             grid = Gtk.Grid(column_spacing=16, row_spacing=10); card.pack_start(grid, False, False, 0)
             line = 0
             if monitor:
@@ -947,9 +1237,19 @@ class App(Gtk.Application):
         return monitor and any(m['width'] == width and m['height'] == height and abs(m['refresh'] - hz) < 0.6 for m in monitor['modes'])
 
     def custom_section(self, card, connector, drm, monitor, saved):
+        wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        card.pack_start(wrap, False, False, 4)
+        toggle = Gtk.ToggleButton()
+        toggle.get_style_context().add_class('expander-toggle'); toggle.set_halign(Gtk.Align.START)
+        wrap.pack_start(toggle, False, False, 0)
+        revealer = Gtk.Revealer(); revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN); revealer.set_transition_duration(160)
+        wrap.pack_start(revealer, False, False, 0)
+        def sync_toggle(button):
+            button.set_label(_('Custom resolutions') + ('  \u25be' if button.get_active() else '  \u25b8'))
+            revealer.set_reveal_child(button.get_active())
+        toggle.connect('toggled', sync_toggle)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8); box.get_style_context().add_class('inset')
-        card.pack_start(box, False, False, 4)
-        title = Gtk.Label(label=_('Custom resolutions'), xalign=0); title.get_style_context().add_class('heading'); box.pack_start(title, False, False, 0)
+        revealer.add(box)
         self.text(box, _('Added to the screen’s EDID (reduced blanking timings). They disappear when the PC restarts; one click brings them back. A screen may refuse a mode: you have 15 s to confirm.'), 'dim')
         locked = kernel_lockdown()
         if locked:
@@ -980,6 +1280,8 @@ class App(Gtk.Application):
             spin = Gtk.SpinButton.new_with_range(low, high, 1); spin.set_value(value); add.pack_start(spin, True, True, 0); spins.append(spin)
         add_button = self.button(add, _('Add and try'), lambda: self.add_custom(connector, drm, *(s.get_value_as_int() for s in spins)), 'primary')
         add_button.set_sensitive(not locked)
+        toggle.set_active(bool(saved)); sync_toggle(toggle)
+        revealer.set_reveal_child(bool(saved))
 
     def add_custom(self, connector, drm, width, height, hz):
         spec = f'{width - width % 8}x{height}@{hz}'
@@ -1099,7 +1401,8 @@ class App(Gtk.Application):
     def profiles_page(self):
         box = self.page(_('Profiles'), 'profiles', 'emblem-system-symbolic')
         self.text(box, _('A profile changes FPS, bitrate, codecs and dual screen in one click, then restarts the service. A personal profile can also remember the screen modes.'), 'dim')
-        self.profiles_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12); box.pack_start(self.profiles_box, False, False, 0)
+        self.profiles_box = Gtk.Grid(column_homogeneous=True, column_spacing=14, row_spacing=14)
+        box.pack_start(self.profiles_box, False, False, 0)
         save = self.card(box, _('Save the current settings as a profile'))
         line = Gtk.Box(spacing=10); save.pack_start(line, False, False, 0)
         self.profile_name = Gtk.Entry(placeholder_text=_('Profile name')); line.pack_start(self.profile_name, True, True, 0)
@@ -1107,25 +1410,49 @@ class App(Gtk.Application):
         self.button(line, _('Save'), self.save_profile, 'primary')
         self.fill_profiles()
 
+    def describe_lines(self, profile):
+        lines = [_('Main: {} · {} Mbit/s · {}').format(fps_text(profile.get('fps', 0)), profile.get('bitrate', 15), codec_text(profile.get('codec', 'h264')))]
+        if profile.get('dual', True):
+            lines.append(_('Second: {} · {} Mbit/s · {}').format(fps_text(profile.get('fps2', 60)), profile.get('bitrate2', 15), codec_text(profile.get('codec2', 'h264'))))
+        else:
+            lines.append(_('Second screen off'))
+        if profile.get('modes'):
+            lines.append(_('Modes: {}').format(', '.join(f'{k} {v}' for k, v in profile['modes'].items())))
+        return lines
+
     def describe(self, profile):
-        parts = [_('Main {} · {} Mbit/s').format(fps_text(profile.get('fps', 0)), profile.get('bitrate', 15)) + ' · ' + codec_text(profile.get('codec', 'h264'))]
-        parts.append(_('Second {} · {} Mbit/s').format(fps_text(profile.get('fps2', 60)), profile.get('bitrate2', 15)) + ' · ' + codec_text(profile.get('codec2', 'h264'))
-                     if profile.get('dual', True) else _('Second screen off'))
-        if profile.get('modes'): parts.append(_('Modes: {}').format(', '.join(f'{k} {v}' for k, v in profile['modes'].items())))
-        return '   ·   '.join(parts)
+        return '   ·   '.join(self.describe_lines(profile))
 
     def fill_profiles(self):
         self.clear(self.profiles_box)
         custom = self.custom_profiles()
-        for name, profile in self.profiles().items():
-            card = Gtk.Box(spacing=12); card.get_style_context().add_class('card'); self.profiles_box.pack_start(card, False, False, 0)
-            texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4); card.pack_start(texts, True, True, 0)
-            title = Gtk.Label(label=self.profile_label(name) + ('' if name in custom else _('   (built-in)')), xalign=0); title.get_style_context().add_class('heading')
-            texts.pack_start(title, False, False, 0); self.text(texts, self.describe(profile), 'dim')
-            if name in custom: self.button(card, _('Delete'), lambda n=name: self.delete_profile(n), 'danger').set_valign(Gtk.Align.CENTER)
-            self.button(card, _('Apply'), lambda n=name: self.apply_profile(n), 'primary').set_valign(Gtk.Align.CENTER)
+        for index, (name, profile) in enumerate(self.profiles().items()):
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            card.get_style_context().add_class('card'); card.get_style_context().add_class('screen-card')
+            self.profiles_box.attach(card, index % 2, index // 2, 1, 1)
+            head = Gtk.Box(spacing=8); card.pack_start(head, False, False, 0)
+            title = Gtk.Label(label=self.profile_label(name), xalign=0); title.get_style_context().add_class('heading'); title.set_hexpand(True); head.pack_start(title, True, True, 0)
+            badge = Gtk.Label(label=_('Built-in') if name not in custom else _('Custom'))
+            badge.get_style_context().add_class('pill'); badge.get_style_context().add_class('pill-muted' if name not in custom else 'pill-accent')
+            badge.set_valign(Gtk.Align.CENTER); head.pack_end(badge, False, False, 0)
+            for line in self.describe_lines(profile):
+                self.text(card, line, 'dim')
+            actions = Gtk.Box(spacing=8); actions.set_halign(Gtk.Align.END); actions.set_margin_top(4); card.pack_start(actions, False, False, 0)
+            if name in custom:
+                self.button(actions, _('Delete'), lambda n=name: self.delete_profile(n), 'danger')
+            self.button(actions, _('Apply'), lambda n=name: self.apply_profile(n), 'primary')
         self.profiles_box.show_all()
+        self.fill_quick_profiles()
         if hasattr(self, 'profile_menu'): self.fill_profile_menu()
+
+    def fill_quick_profiles(self):
+        if not hasattr(self, 'quick_profiles'): return
+        self.clear(self.quick_profiles)
+        for name, profile in self.profiles().items():
+            button = Gtk.Button(label=self.profile_label(name)); button.set_tooltip_text(self.describe(profile))
+            button.connect('clicked', lambda _b, n=name: self.apply_profile(n))
+            self.quick_profiles.add(button)
+        self.quick_profiles.show_all()
 
     def save_profile(self):
         name = self.profile_name.get_text().strip()
@@ -1286,21 +1613,25 @@ class App(Gtk.Application):
     # ---------- sessions ----------
     def sessions_page(self):
         box = self.page(_('Sessions'), 'sessions', 'system-users-symbolic')
+        self.sessions_summary = Gtk.Label(xalign=0); self.sessions_summary.get_style_context().add_class('heading')
+        box.pack_start(self.sessions_summary, False, False, 0)
         self.guests = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12); box.pack_start(self.guests, False, False, 0)
 
     def show_sessions(self):
         self.activate()
-        row = getattr(self, 'page_rows', {}).get('sessions')
-        if row is not None: self.nav.select_row(row)
+        self.select_page('sessions')
 
     def fill_sessions(self, guests, pending=None):
         pending = pending or []
         signature = json.dumps({'guests': guests, 'pending': pending}, sort_keys=True)
         if signature == self.guest_signature: return
         self.guest_signature = signature; self.clear(self.guests)
+        self.sessions_summary.set_text(_('No active sessions') if not guests and not pending else _('{} connected  ·  {} pending').format(len(guests), len(pending)))
         for offer in pending:
             card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             card.get_style_context().add_class('card'); card.get_style_context().add_class('pending-card')
+            eyebrow = Gtk.Label(label=_('Connection request').upper(), xalign=0); eyebrow.get_style_context().add_class('eyebrow')
+            card.pack_start(eyebrow, False, False, 0)
             top = Gtk.Box(spacing=12); card.pack_start(top, False, False, 0)
             top.pack_start(self.avatar_widget(offer.get('user_id'), 52), False, False, 0)
             name = str(offer.get('name') or _('Remote client'))
@@ -1312,17 +1643,32 @@ class App(Gtk.Application):
             self.button(actions, _('Approve'), lambda a=offer.get('attempt'): self.request({'approve': a}), 'primary')
             self.button(actions, _('Always allow'), lambda a=offer.get('attempt'): self.request({'always_allow': a}))
             self.guests.pack_start(card, False, False, 0)
-        if not guests and not pending: self.text(self.guests, _('No client connected.'), 'dim').set_halign(Gtk.Align.CENTER)
+        if not guests and not pending:
+            empty = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            empty.get_style_context().add_class('card'); empty.get_style_context().add_class('empty-state')
+            icon = Gtk.Image.new_from_icon_name('system-users-symbolic', Gtk.IconSize.DIALOG); icon.set_pixel_size(44); icon.set_halign(Gtk.Align.CENTER)
+            empty.pack_start(icon, False, False, 0)
+            title = Gtk.Label(label=_('No client connected.')); title.get_style_context().add_class('empty-title'); empty.pack_start(title, False, False, 0)
+            hint = Gtk.Label(label=_('Open the Parsec client on another device and connect with this PC\u2019s ID. Pending requests appear here when approval is enabled.'),
+                             wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=60)
+            hint.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR); hint.get_style_context().add_class('dim')
+            empty.pack_start(hint, False, False, 0)
+            self.guests.pack_start(empty, False, False, 0)
         for guest in guests:
-            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
             card.get_style_context().add_class('card')
             top = Gtk.Box(spacing=12); card.pack_start(top, False, False, 0)
             top.pack_start(self.avatar_widget(guest.get('user_id'), 52), False, False, 0)
             name = str(guest.get('name') or _('Remote client'))
             texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4); top.pack_start(texts, True, True, 0)
             title = Gtk.Label(label=name, xalign=0); title.get_style_context().add_class('heading'); texts.pack_start(title, False, False, 0)
-            self.text(texts, (_('Owner') if guest.get('owner') else _('Guest')) + '   ·   ' + (_('connected') if guest.get('connected') else _('connecting…')),
-                      'ok' if guest.get('connected') else 'warn')
+            roles = Gtk.Box(spacing=8); texts.pack_start(roles, False, False, 0)
+            role = Gtk.Label(label=_('Owner') if guest.get('owner') else _('Guest'))
+            role.get_style_context().add_class('pill'); role.get_style_context().add_class('pill-accent' if guest.get('owner') else 'pill-muted')
+            roles.pack_start(role, False, False, 0)
+            state = Gtk.Label(label=_('connected') if guest.get('connected') else _('connecting…'))
+            state.get_style_context().add_class('pill'); state.get_style_context().add_class('pill-ok' if guest.get('connected') else 'pill-warn')
+            roles.pack_start(state, False, False, 0)
             self.button(top, _('Disconnect'), lambda ident=guest.get('id'): self.request({'kick': ident}), 'danger').set_valign(Gtk.Align.CENTER)
 
             perms = guest.get('perms') or {}
@@ -1400,14 +1746,17 @@ class App(Gtk.Application):
     # ---------- log ----------
     def journal_page(self):
         box = self.page(_('Log'), 'journal', 'utilities-terminal-symbolic')
-        bar = Gtk.Box(spacing=10); box.pack_start(bar, False, False, 0)
+        bar = Gtk.Box(spacing=10); bar.get_style_context().add_class('toolbar'); box.pack_start(bar, False, False, 0)
         self.journal_filter = Gtk.SearchEntry(placeholder_text=_('Filter…')); self.journal_filter.connect('search-changed', lambda *_a: self.load_journal())
         bar.pack_start(self.journal_filter, True, True, 0)
         self.journal_quiet = Gtk.CheckButton(label=_('Hide repetitive lines'), active=True)
         self.journal_quiet.connect('toggled', lambda *_a: self.load_journal()); bar.pack_start(self.journal_quiet, False, False, 0)
         self.journal_follow = Gtk.CheckButton(label=_('Follow')); bar.pack_start(self.journal_follow, False, False, 0)
         self.button(bar, _('Refresh'), self.load_journal)
-        scroll = Gtk.ScrolledWindow(); scroll.set_size_request(-1, 520); scroll.get_style_context().add_class('journal-frame')
+        self.button(bar, _('Copy'), self.copy_journal)
+        meta = Gtk.Box(spacing=10); box.pack_start(meta, False, False, 0)
+        self.journal_count = Gtk.Label(label='', xalign=0); self.journal_count.get_style_context().add_class('dim'); meta.pack_start(self.journal_count, False, False, 0)
+        scroll = Gtk.ScrolledWindow(); scroll.set_size_request(-1, 480); scroll.get_style_context().add_class('journal-frame')
         box.pack_start(scroll, True, True, 0)
         self.journal_view = Gtk.TextView(editable=False, monospace=True, wrap_mode=Gtk.WrapMode.WORD_CHAR, left_margin=10, top_margin=8)
         scroll.add(self.journal_view); self.journal_scroll = scroll
@@ -1419,6 +1768,12 @@ class App(Gtk.Application):
             self.load_journal()
         return True
 
+    def copy_journal(self):
+        buffer = self.journal_view.get_buffer()
+        text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
+        Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(text, -1)
+        self.tell(_('Log copied to the clipboard.'))
+
     def load_journal(self):
         wanted = self.journal_filter.get_text().lower(); quiet = self.journal_quiet.get_active()
         noisy = ('the roster', 'suppressed', 'dual: video 1', 'guest: attempt=', 'stages ms', 'refresh over', 'serving ', 'too_large=', 'convert=')
@@ -1426,6 +1781,7 @@ class App(Gtk.Application):
             lines = [l[:400] for l in output.splitlines()
                      if (not wanted or wanted in l.lower()) and not (quiet and any(n in l for n in noisy))]
             self.journal_view.get_buffer().set_text('\n'.join(lines[-400:]) or _('No lines.'))
+            self.journal_count.set_text(_('{} lines').format(len(lines[-400:])))
             adj = self.journal_scroll.get_vadjustment(); GLib.idle_add(lambda: adj.set_value(adj.get_upper()) or False)
         background_call(lambda: service_logs(recent=False, lines=1500), done)
 
@@ -1437,35 +1793,49 @@ class App(Gtk.Application):
 
     def fill_settings(self):
         self.loading = True; self.clear(self.settings_box)
-        language = self.card(self.settings_box, _('Language'), _('The window restarts in the chosen language.'))
-        choice = Gtk.ComboBoxText(halign=Gtk.Align.START)
-        for code, label in i18n.LANGUAGES.items(): choice.append(code, label)
-        choice.set_active_id(i18n.LANGUAGE); choice.connect('changed', lambda c: self.switch_language(c.get_active_id()))
-        language.pack_start(choice, False, False, 0)
+        self.setting_swatches = []
+        columns = Gtk.Box(spacing=16); self.settings_box.pack_start(columns, False, False, 0)
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16); left.set_size_request(330, -1); columns.pack_start(left, False, False, 0)
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16); right.set_hexpand(True); columns.pack_start(right, True, True, 0)
 
-        host = self.card(self.settings_box, _('Host'))
-        grid = Gtk.Grid(column_spacing=16, row_spacing=10); host.pack_start(grid, False, False, 0)
-        name = Gtk.Entry(text=self.config['name']); name.connect('changed', lambda e: self.change('name', e.get_text()))
-        self.row(grid, 0, _('PC name'), name)
-        guests = Gtk.Switch(active=self.config['allow_guests'], halign=Gtk.Align.START)
-        guests.connect('notify::active', lambda s, _p: self.change('allow_guests', s.get_active()))
-        self.row(grid, 1, _('Allow Parsec guests'), guests)
-        approve = Gtk.Switch(active=self.config.get('approve_guests', False), halign=Gtk.Align.START)
-        approve.connect('notify::active', lambda s, _p: self.change('approve_guests', s.get_active()))
-        self.row(grid, 2, _('Approve guests before they connect'), approve)
+        language = self.card(left, _('Language'), _('The window restarts in the chosen language.'))
+        segments = Gtk.Box(spacing=6); language.pack_start(segments, False, False, 0)
+        for code, label in i18n.LANGUAGES.items():
+            button = Gtk.Button(label=label); button.get_style_context().add_class('segment')
+            if code == i18n.LANGUAGE: button.get_style_context().add_class('segment-active')
+            button.connect('clicked', lambda _b, c=code: self.switch_language(c))
+            segments.pack_start(button, False, False, 0)
 
-        clip = self.card(self.settings_box, _('Clipboard'), _('Text only, owner only. Takes effect immediately, no restart.'))
+        accent = self.card(left, _('Accent color'), _('Changes the highlights across the window. Saved immediately.'))
+        swatches = Gtk.Box(spacing=8); accent.pack_start(swatches, False, False, 0)
+        for code in i18n.ACCENTS: self.swatch_button(swatches, code, self.setting_swatches)
+        self.accent_name = Gtk.Label(label=_(i18n.ACCENTS[self.accent][0]), xalign=0); self.accent_name.get_style_context().add_class('value-small')
+        accent.pack_start(self.accent_name, False, False, 0)
+        self.update_swatches()
+
+        clip = self.card(left, _('Clipboard'), _('Text only, owner only. Takes effect immediately, no restart.'))
         switch = Gtk.Switch(active=self.state.get('clipboard_ready', False) or self.clipboard_enabled(), halign=Gtk.Align.START)
         switch.connect('notify::active', lambda s, _p: self.toggle_clipboard(s.get_active()))
         line = Gtk.Box(spacing=12); line.pack_start(Gtk.Label(label=_('Sync with my client')), False, False, 0); line.pack_start(switch, False, False, 0)
         clip.pack_start(line, False, False, 0)
 
-        account = self.card(self.settings_box, _('Parsec account'), _('Sign in to make this PC reachable in Parsec.'))
+        host = self.card(right, _('Host'))
+        grid = Gtk.Grid(column_spacing=16, row_spacing=10); host.pack_start(grid, False, False, 0)
+        name = Gtk.Entry(text=self.config['name']); name.connect('changed', lambda e: self.change('name', e.get_text()))
+        self.row(grid, 0, _('PC name'), name, label_width=160)
+        guests = Gtk.Switch(active=self.config['allow_guests'], halign=Gtk.Align.START)
+        guests.connect('notify::active', lambda s, _p: self.change('allow_guests', s.get_active()))
+        self.row(grid, 1, _('Allow Parsec guests'), guests, label_width=160)
+        approve = Gtk.Switch(active=self.config.get('approve_guests', False), halign=Gtk.Align.START)
+        approve.connect('notify::active', lambda s, _p: self.change('approve_guests', s.get_active()))
+        self.row(grid, 2, _('Approve guests before they connect'), approve, label_width=160)
+
+        account = self.card(right, _('Parsec account'), _('Sign in to make this PC reachable in Parsec.'))
         line = Gtk.Box(spacing=10); account.pack_start(line, False, False, 0)
         self.button(line, _('Sign in'), lambda: self.terminal(['sudo', 'open-parsec-login', '--install']))
         self.button(line, _('Open the Parsec client'), self.open_parsec)
 
-        rights = self.card(self.settings_box, _('Password-free actions'))
+        rights = self.card(right, _('Password-free actions'))
         if Path(HELPER).exists():
             self.text(rights, _('Active: settings, service and custom resolutions work without a password.'), 'ok')
         else:
@@ -1499,10 +1869,24 @@ class App(Gtk.Application):
         guests = state.get('guests', [])
         owner = any(g.get('owner') and g.get('connected') for g in guests)
         text = (_('Online  ·  {} session(s)').format(len(guests)) if guests else _('Online  ·  waiting for a client')) if online else _('Service stopped or unreachable')
-        self.header.set_subtitle(text); self.status.set_text(text)
+        self.header_sub.set_text(text); self.status.set_text(text)
         self.status.get_style_context().remove_class('ok'); self.status.get_style_context().remove_class('off')
         self.status.get_style_context().add_class('ok' if online else 'off')
+        self.header_badge.set_text(_('Online') if online else (_('Offline') if self.seen_state else _('Connecting\u2026')))
+        for dot in (self.header_dot, self.side_dot):
+            dot.get_style_context().remove_class('ok'); dot.get_style_context().remove_class('off')
+            dot.get_style_context().add_class('ok' if online else 'off')
+        self.side_status.set_text(text)
         self.service_button.set_label(_('Stop') if online else _('Start'))
+        self.power_caption.set_text(_('Running') if online else _('Stopped'))
+        power_context = self.power_button.get_style_context()
+        if online:
+            power_context.remove_class('power-off')
+            self.power_icon.set_from_icon_name('media-playback-stop-symbolic', Gtk.IconSize.LARGE_TOOLBAR)
+        else:
+            power_context.add_class('power-off')
+            self.power_icon.set_from_icon_name('media-playback-start-symbolic', Gtk.IconSize.LARGE_TOOLBAR)
+        self.power_icon.set_pixel_size(30)
         clip = (_('active with the owner') if owner else _('ready')) if state.get('clipboard_ready') and online else _('inactive')
         self.clip_status.set_text(_('Clipboard: {}').format(clip))
         second = state.get('secondary') or {}
@@ -1515,6 +1899,11 @@ class App(Gtk.Application):
             else: result = _('Connecting…')
             labels['live'].set_text(result)
         pending = state.get('pending') or []
+        badge = self.nav_badges.get('sessions')
+        if badge is not None:
+            total = len(guests) + len(pending)
+            badge.set_text(str(total) if total else '')
+            badge.set_visible(bool(total))
         self.fill_sessions(guests, pending)
         self.notify_pending(pending if online else [])
         if online and self.seen_state:

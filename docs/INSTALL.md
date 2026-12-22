@@ -68,7 +68,7 @@ sudo xbps-install --repository=hostdir/binpkgs open-parsec
 sudo open-parsec-login --install
 ```
 
-El template usa como `distfiles` el source tarball de la release `v0.2.0-mejorado4`, por lo que el primer build necesita red. Abri **Open Parsec** desde el menu: la app inicia el servicio runit mientras la ventana esta abierta y lo detiene con `sv down` al cerrarla. El log queda en `/var/log/open-parsecd/current`.
+El template usa como `distfiles` el source tarball de la release `v0.2.0-mejorado5`, por lo que el primer build necesita red. Abri **Open Parsec** desde el menu: la app inicia el servicio runit mientras la ventana esta abierta y lo detiene con `sv down` al cerrarla. El log queda en `/var/log/open-parsecd/current`.
 
 Tambien podes usar `./install.sh` desde el `.tar.gz` (en musl reconstruye con `cargo` automaticamente) o desde el checkout.
 
@@ -79,7 +79,7 @@ Descarga `open-parsec-0.2.0-linux-x86_64.tar.gz` y su `.sha256` desde Releases, 
 ```sh
 sha256sum -c open-parsec-0.2.0-linux-x86_64.tar.gz.sha256
 tar -xzf open-parsec-0.2.0-linux-x86_64.tar.gz
-cd open-parsec-0.2.0-mejorado4
+cd open-parsec-0.2.0-mejorado5
 ./install.sh
 ```
 

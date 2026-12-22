@@ -1,5 +1,30 @@
 # Open Parsec mejorado: notas de version
 
+## 0.2.0-mejorado5 (fork no oficial)
+
+Fork no oficial basado en Open Parsec 0.2.0 (ver `UPSTREAM.md` y `LICENSE`, MIT). Esta version renueva la interfaz:
+
+- **Nueva disposicion** (`apps/control/desktop_app.py`): barra lateral de control a la derecha con dock **HOST CONTROL** (estado, nombre del host, boton Iniciar/Detener y Reiniciar), navegacion con iconos y badge de sesiones, y pie con swatches de acento, version y nota del ciclo de vida. El header muestra una pill de estado a la izquierda y un titulo centrado con logo; la barra de estado suma un chip de version y las paginas cambian con transiciones direccionales.
+- **Colores de acento**: cinco temas (violeta, azul, esmeralda, ambar y rosa) generados con CSS dinamico (`build_css`), aplicados en vivo sin reiniciar y guardados en `~/.config/openparsec/ui.json` (`load_accent`/`save_accent`). Swatches cliqueables en la barra lateral y en Ajustes.
+- **Panel**: boton de encendido circular, fila de perfiles rapidos, tarjetas de pantalla con icono y tooltip, y tarjeta de rendimiento en vivo con sparkline de la carga NVENC de los ultimos 80 segundos.
+- **Pantallas**: pill con el modo actual en cada tarjeta; las resoluciones personalizadas ahora son plegables (abiertas si hay modos guardados).
+- **Perfiles**: grilla de dos columnas con badges Built-in/Custom, lineas Main/Second/Modes y botones Apply/Delete; se sincroniza con los perfiles rapidos y el menu de la bandeja.
+- **Sesiones**: resumen de conectados y pendientes, estado vacio con icono y ayuda, tarjeta de solicitud pendiente con encabezado propio y tarjetas de invitado con pills de rol y estado.
+- **Registro**: barra con filtro, ocultar lineas repetitivas, seguir, actualizar y copiar al portapapeles; contador de lineas.
+- **Ajustes**: dos columnas (idioma segmentado, color de acento y portapapeles; host, cuenta de Parsec y acciones sin contrasena).
+- Traducciones completas en espanol y frances para todas las cadenas nuevas; se mantienen el ciclo de vida ligado a la ventana, los modos guardados y restaurados temporalmente, el empaquetado multi-distro y los nombres de archivo `0.2.0`.
+
+Artefactos de la release `v0.2.0-mejorado5`:
+
+- `open-parsec_0.2.0_amd64.deb` + `.sha256`
+- `open-parsec-0.2.0-x86_64.AppImage` + `.sha256`
+- `open-parsec-0.2.0-linux-x86_64.tar.gz` + `.sha256`
+- `open-parsec-0.2.0-source.tar.gz` + `.sha256` (usado por el PKGBUILD de Arch y el template de Void)
+
+Ver `docs/INSTALL.md` para instalacion, requisitos y desinstalacion.
+
+---
+
 ## 0.2.0-mejorado4 (fork no oficial)
 
 Fork no oficial basado en Open Parsec 0.2.0 (ver `UPSTREAM.md` y `LICENSE`, MIT). Esta version agrega:

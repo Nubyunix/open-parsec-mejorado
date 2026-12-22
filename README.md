@@ -7,7 +7,7 @@
 **A Parsec host for Linux with DRM/Vulkan capture, hardware encoding (NVENC) and multi-distro packaging.**
 
 [![License](https://img.shields.io/badge/license-MIT-8A2BE2?style=for-the-badge)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.2.0--mejorado4-8A2BE2?style=for-the-badge)](https://github.com/Nubyunix/open-parsec-mejorado/releases/tag/v0.2.0-mejorado4)
+[![Version](https://img.shields.io/badge/version-0.2.0--mejorado5-8A2BE2?style=for-the-badge)](https://github.com/Nubyunix/open-parsec-mejorado/releases/tag/v0.2.0-mejorado5)
 [![Platforms](https://img.shields.io/badge/Ubuntu%20·%20Arch%20·%20Void-8A2BE2?style=for-the-badge)](#-installation)
 [![systemd / runit](https://img.shields.io/badge/systemd%20%2F%20runit-compatible-8A2BE2?style=for-the-badge)](#-installation)
 
@@ -26,11 +26,13 @@
 - 🖥️ **Linux hosting** with DRM/Vulkan capture and hardware H.264/HEVC encoding (NVENC).
 - 🎮 **Multi-display**: two independent streams with per-monitor FPS, bitrate and codec (`HDMI-A-1` / `HDMI-A-2`).
 - 🌿 **niri / Wayland** with dual output and mode switching compatible with GNOME/Mutter.
-- 🇪🇸 **GTK 3 interface** in English, Spanish and French with a live status panel.
-- 🔔 **Guest approval**: notifications with the Parsec profile picture and buttons to accept or reject requests.
+- 🎨 **GTK 3 interface** in English, Spanish and French: right-hand control sidebar with host dock, status pill, power button, quick profiles and five accent colors (violet, blue, emerald, amber, rose) applied live and saved in `~/.config/openparsec/ui.json`.
+- 🔔 **Guest approval**: notifications with the Parsec profile picture and buttons to accept or reject requests, plus request cards in Sessions.
 - 🔐 **Password-free permissions** for the local owner via Polkit (rule `49-openparsec.rules`).
-- 🎛️ **Profiles** for FPS, bitrate, codec and dual-screen setups applied in one click.
-- 📊 **Live monitor**: NVENC load, encoding latency, network and active streams.
+- 🎛️ **Profiles** for FPS, bitrate, codec and dual-screen setups applied in one click, with built-in/custom badges and a quick-profile row on the dashboard.
+- 📊 **Live monitor**: NVENC load sparkline (last 80 seconds), encoding latency, network and active streams.
+- 👥 **Sessions**: connected clients with role and status pills, input permissions and pending requests.
+- 🧾 **Log viewer**: search, hide repetitive lines, follow, refresh, copy to clipboard and line count.
 - 🧩 **Multi-distro packaging**: `.deb`, AppImage, Arch Linux (PKGBUILD) and Void Linux (xbps-src).
 - ⚙️ **systemd and runit**: `openparsec-service` helper for status and logs; the host starts when Open Parsec opens and stops when the window closes, never at boot.
 - 🖥️ **Saved screen modes**: the last confirmed mode per display is kept in `~/.config/openparsec/display-modes.json` and restored temporarily on open, never written to the desktop's boot configuration.
@@ -50,11 +52,11 @@ Hosts use Parsec services. Other computers, friends and outgoing connections rem
   <tr>
     <td align="center" width="50%">
       <img src="docs/images/dashboard.png" alt="Dashboard" width="100%"><br>
-      <sub><b>Dashboard</b> · host status, displays and live performance</sub>
+      <sub><b>Dashboard</b> · host status, power button, quick profiles, displays and live performance</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/images/screens.png" alt="Screens" width="100%"><br>
-      <sub><b>Screens</b> · mode, FPS, bitrate and codec per monitor</sub>
+      <sub><b>Screens</b> · mode, FPS, bitrate and codec per monitor, collapsible custom resolutions</sub>
     </td>
   </tr>
 </table>
@@ -65,11 +67,11 @@ Hosts use Parsec services. Other computers, friends and outgoing connections rem
   <tr>
     <td align="center" width="50%">
       <img src="docs/images/profiles.png" alt="Profiles" width="100%"><br>
-      <sub><b>Profiles</b> · quick FPS, bitrate and dual-screen presets</sub>
+      <sub><b>Profiles</b> · built-in and custom presets in a two-column grid</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/images/sessions.png" alt="Sessions" width="100%"><br>
-      <sub><b>Sessions</b> · connected clients and disconnection</sub>
+      <sub><b>Sessions</b> · connected clients with role and status pills</sub>
     </td>
   </tr>
 </table>
@@ -80,11 +82,26 @@ Hosts use Parsec services. Other computers, friends and outgoing connections rem
   <tr>
     <td align="center" width="50%">
       <img src="docs/images/settings.png" alt="Settings" width="100%"><br>
-      <sub><b>Settings</b> · language, host, clipboard, account and permissions</sub>
+      <sub><b>Settings</b> · language, accent color, host, clipboard, account and permissions</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/images/guest-approval.png" alt="Guest approval" width="100%"><br>
       <sub><b>Guest approval</b> · request with avatar and Parsec profile picture</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/journal.png" alt="Log" width="100%"><br>
+      <sub><b>Log</b> · filter, follow, refresh, copy and line count</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/accent-emerald.png" alt="Emerald accent" width="100%"><br>
+      <sub><b>Accent colors</b> · five themes applied live and saved between sessions</sub>
     </td>
   </tr>
 </table>

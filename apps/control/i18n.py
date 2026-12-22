@@ -9,26 +9,51 @@ from pathlib import Path
 from gi.repository import GLib
 
 LANGUAGES = {'en': 'English', 'es': 'Español', 'fr': 'Français'}
+ACCENTS = {
+    'violet': ('Violet', '#8b5cf6', '#6366f1'),
+    'blue': ('Blue', '#3b82f6', '#0ea5e9'),
+    'emerald': ('Emerald', '#10b981', '#14b8a6'),
+    'amber': ('Amber', '#f59e0b', '#f97316'),
+    'rose': ('Rose', '#f43f5e', '#ec4899'),
+}
 FILE = Path(GLib.get_user_config_dir()) / 'openparsec' / 'ui.json'
 
 
-def load_language():
+def _load_key(key, default):
     try:
-        value = json.loads(FILE.read_text()).get('language', 'en')
-        return value if value in LANGUAGES else 'en'
+        value = json.loads(FILE.read_text()).get(key, default)
+        return value
     except (OSError, ValueError, AttributeError):
-        return 'en'
+        return default
 
 
-def save_language(value):
+def _save_key(key, value):
     try:
         data = json.loads(FILE.read_text())
         data = data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         data = {}
-    data['language'] = value
+    data[key] = value
     FILE.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     FILE.write_text(json.dumps(data, indent=2) + '\n')
+
+
+def load_language():
+    value = _load_key('language', 'en')
+    return value if value in LANGUAGES else 'en'
+
+
+def save_language(value):
+    _save_key('language', value)
+
+
+def load_accent():
+    value = _load_key('accent', 'violet')
+    return value if value in ACCENTS else 'violet'
+
+
+def save_accent(value):
+    _save_key('accent', value)
 
 
 LANGUAGE = load_language()
@@ -187,6 +212,27 @@ FRENCH = {
     'Could not restore the saved screen modes: {}': 'Impossible de restaurer les modes d’écran enregistrés : {}',
     'Restoring the last screen modes: {}.': 'Restauration des derniers modes d’écran : {}.',
     'Profile screen modes are not available on this PC.': 'Les modes d’écran du profil ne sont pas disponibles sur ce PC.',
+    # redesigned interface
+    'Online': 'En ligne', 'Running': 'Actif', 'Stopped': 'Arrêté',
+    'Start or stop the host service': 'Démarrer ou arrêter le service hôte',
+    'Restart the service': 'Redémarrer le service',
+    'Quick profiles': 'Profils rapides',
+    'Apply a profile to every stream in one click.': 'Applique un profil à tous les flux en un clic.',
+    'Last 80 seconds': '80 dernières secondes',
+    'Built-in': 'Intégré', 'Custom': 'Personnalisé',
+    'Main: {} · {} Mbit/s · {}': 'Principal : {} · {} Mbit/s · {}',
+    'Second: {} · {} Mbit/s · {}': 'Second : {} · {} Mbit/s · {}',
+    'No active sessions': 'Aucune session active',
+    '{} connected  ·  {} pending': 'En ligne : {}  ·  En attente : {}',
+    'Open the Parsec client on another device and connect with this PC’s ID. Pending requests appear here when approval is enabled.':
+        'Ouvre le client Parsec sur un autre appareil et connecte-toi avec l’ID de ce PC. Les demandes en attente apparaissent ici quand l’approbation est activée.',
+    'Accent color': 'Couleur d’accent',
+    'Changes the highlights across the window. Saved immediately.':
+        'Change les accents de toute la fenêtre. Enregistré immédiatement.',
+    'Violet': 'Violet', 'Blue': 'Bleu', 'Emerald': 'Émeraude', 'Amber': 'Ambre', 'Rose': 'Rose',
+    'Accent color: {}': 'Couleur d’accent : {}',
+    'Copy': 'Copier', 'Log copied to the clipboard.': 'Journal copié dans le presse-papiers.',
+    '{} lines': '{} lignes',
 }
 
 SPANISH = {
@@ -333,4 +379,25 @@ SPANISH = {
     'Could not restore the saved screen modes: {}': 'No se pudieron restaurar los modos de pantalla guardados: {}',
     'Restoring the last screen modes: {}.': 'Restaurando los últimos modos de pantalla: {}.',
     'Profile screen modes are not available on this PC.': 'Los modos de pantalla del perfil no están disponibles en esta PC.',
+    # redesigned interface
+    'Online': 'En línea', 'Running': 'Activo', 'Stopped': 'Detenido',
+    'Start or stop the host service': 'Iniciar o detener el servicio de host',
+    'Restart the service': 'Reiniciar el servicio',
+    'Quick profiles': 'Perfiles rápidos',
+    'Apply a profile to every stream in one click.': 'Aplicá un perfil a todos los streams en un clic.',
+    'Last 80 seconds': 'Últimos 80 segundos',
+    'Built-in': 'Integrado', 'Custom': 'Personalizado',
+    'Main: {} · {} Mbit/s · {}': 'Principal: {} · {} Mbit/s · {}',
+    'Second: {} · {} Mbit/s · {}': 'Secundario: {} · {} Mbit/s · {}',
+    'No active sessions': 'Sin sesiones activas',
+    '{} connected  ·  {} pending': 'En línea: {}  ·  En espera: {}',
+    'Open the Parsec client on another device and connect with this PC’s ID. Pending requests appear here when approval is enabled.':
+        'Abrí el cliente de Parsec en otro dispositivo y conectate con el ID de esta PC. Las solicitudes pendientes aparecen acá cuando la aprobación está activada.',
+    'Accent color': 'Color de acento',
+    'Changes the highlights across the window. Saved immediately.':
+        'Cambia los destacados de toda la ventana. Se guarda al instante.',
+    'Violet': 'Violeta', 'Blue': 'Azul', 'Emerald': 'Esmeralda', 'Amber': 'Ámbar', 'Rose': 'Rosa',
+    'Accent color: {}': 'Color de acento: {}',
+    'Copy': 'Copiar', 'Log copied to the clipboard.': 'Registro copiado al portapapeles.',
+    '{} lines': '{} líneas',
 }

@@ -1,8 +1,8 @@
 # Maintainer: Nubyunix <278818735+Nubyunix@users.noreply.github.com>
 pkgname=open-parsec
-pkgver=0.2.0.mejorado4
+pkgver=0.2.0.mejorado5
 pkgrel=1
-_ver=0.2.0-mejorado4
+_ver=0.2.0-mejorado5
 pkgdesc="Open Parsec host for Linux (fork mejorado)"
 arch=('x86_64')
 url="https://github.com/Nubyunix/open-parsec-mejorado"
@@ -12,7 +12,7 @@ depends=('polkit' 'python' 'python-gobject' 'gtk3' 'libayatana-appindicator'
          'opus' 'openssl' 'libdrm' 'ca-certificates' 'xterm')
 makedepends=('rust')
 source=("https://github.com/Nubyunix/open-parsec-mejorado/releases/download/v${_ver}/open-parsec-0.2.0-source.tar.gz")
-sha256sums=('a33897703ea6fb0ed9b096c8047cd2f6cc906297f973753856e1c137a69cf025')
+sha256sums=('985ea652680da85d0b730c0bb57cd650ecdba07bfabeb4d816d47fa90ffaa85c')
 install=open-parsec.install
 
 prepare() {
