@@ -18,6 +18,8 @@
 </div>
 
 > **Unofficial fork.** Based on Open Parsec 0.2.0 from [cottarts/Open-Parsec-for-Linux](https://github.com/cottarts/Open-Parsec-for-Linux), itself based on [Lowlat](https://github.com/nomi-san/lowlat). MIT license: see [`LICENSE`](LICENSE) and [`UPSTREAM.md`](UPSTREAM.md).
+>
+> **Made with AI assistance.** The improvements over upstream (interface redesign, profiles, display modes, wallpaper/Matugen theming, packaging and documentation) were developed with the help of AI.
 
 ---
 
