@@ -3,7 +3,7 @@
 # Usage: scripts/package-deb.sh [version]   (binaries must already exist in bin/)
 set -eu
 cd "$(dirname "$0")/.."
-version=${1:-0.2.0-mejorado5}
+version=${1:-0.2.0-mejorado6}
 file_version=${2:-0.2.0}
 case "$version" in ''|*[!0-9A-Za-z.+~-]*) echo 'Invalid package version' >&2; exit 2;; esac
 for tool in dpkg-deb install strip md5sum; do
@@ -28,7 +28,7 @@ strip "$root/opt/open-parsec/bin/open-parsecd" "$root/opt/open-parsec/bin/open-p
 
 # Control application and helpers.
 install -m 755 open-parsec "$root/opt/open-parsec/open-parsec"
-install -m 644 apps/control/displays.py apps/control/i18n.py apps/control/clipboard_gnome.py \
+install -m 644 apps/control/displays.py apps/control/i18n.py apps/control/theme.py apps/control/clipboard_gnome.py \
     apps/control/gnome_mode.py apps/control/desktop_icons.py apps/control/desktop_app.py \
     apps/control/host_channel.py apps/control/control.py apps/control/index.html \
     apps/control/app.js apps/control/style.css "$root/opt/open-parsec/apps/control/"

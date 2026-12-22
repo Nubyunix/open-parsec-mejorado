@@ -7,7 +7,7 @@
 **A Parsec host for Linux with DRM/Vulkan capture, hardware encoding (NVENC) and multi-distro packaging.**
 
 [![License](https://img.shields.io/badge/license-MIT-8A2BE2?style=for-the-badge)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.2.0--mejorado5-8A2BE2?style=for-the-badge)](https://github.com/Nubyunix/open-parsec-mejorado/releases/tag/v0.2.0-mejorado5)
+[![Version](https://img.shields.io/badge/version-0.2.0--mejorado6-8A2BE2?style=for-the-badge)](https://github.com/Nubyunix/open-parsec-mejorado/releases/tag/v0.2.0-mejorado6)
 [![Platforms](https://img.shields.io/badge/Ubuntu%20·%20Arch%20·%20Void-8A2BE2?style=for-the-badge)](#-installation)
 [![systemd / runit](https://img.shields.io/badge/systemd%20%2F%20runit-compatible-8A2BE2?style=for-the-badge)](#-installation)
 
@@ -26,7 +26,7 @@
 - 🖥️ **Linux hosting** with DRM/Vulkan capture and hardware H.264/HEVC encoding (NVENC).
 - 🎮 **Multi-display**: two independent streams with per-monitor FPS, bitrate and codec (`HDMI-A-1` / `HDMI-A-2`).
 - 🌿 **niri / Wayland** with dual output and mode switching compatible with GNOME/Mutter.
-- 🎨 **GTK 3 interface** in English, Spanish and French: right-hand control sidebar with host dock, status pill, power button, quick profiles and five accent colors (violet, blue, emerald, amber, rose) applied live and saved in `~/.config/openparsec/ui.json`.
+- 🎨 **GTK 3 interface** in English, Spanish and French: right-hand control sidebar with host dock, status pill, power button, quick profiles and five accent colors (violet, blue, emerald, amber, rose) plus **Wallpaper (Matugen)**, which follows the Material You palette iNiR or matugen generates from the wallpaper and updates live when the wallpaper changes. Saved in `~/.config/openparsec/ui.json`.
 - 🔔 **Guest approval**: notifications with the Parsec profile picture and buttons to accept or reject requests, plus request cards in Sessions.
 - 🔐 **Password-free permissions** for the local owner via Polkit (rule `49-openparsec.rules`).
 - 🎛️ **Profiles** for FPS, bitrate, codec and dual-screen setups applied in one click, with built-in/custom badges and a quick-profile row on the dashboard.
@@ -101,7 +101,7 @@ Hosts use Parsec services. Other computers, friends and outgoing connections rem
     </td>
     <td align="center" width="50%">
       <img src="docs/images/accent-emerald.png" alt="Emerald accent" width="100%"><br>
-      <sub><b>Accent colors</b> · five themes applied live and saved between sessions</sub>
+      <sub><b>Accent colors</b> · five themes plus the wallpaper palette (Matugen), applied live and saved between sessions</sub>
     </td>
   </tr>
 </table>

@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-install -m 644 apps/control/desktop_icons.py apps/control/gnome_mode.py apps/control/desktop_app.py apps/control/host_channel.py apps/control/control.py apps/control/displays.py apps/control/i18n.py /opt/open-parsec/apps/control/
+install -m 644 apps/control/desktop_icons.py apps/control/gnome_mode.py apps/control/desktop_app.py apps/control/theme.py apps/control/host_channel.py apps/control/control.py apps/control/displays.py apps/control/i18n.py /opt/open-parsec/apps/control/
 install -m 644 scripts/setup-desktop.py /opt/open-parsec/scripts/setup-desktop.py
 install -d /opt/open-parsec/apps/control/assets
 install -m 644 apps/control/assets/* /opt/open-parsec/apps/control/assets/

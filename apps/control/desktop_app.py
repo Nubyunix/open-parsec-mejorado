@@ -18,12 +18,12 @@ try:
     from gi.repository import GLibUnix
 except ImportError:
     GLibUnix = None
-import control, displays, i18n
+import control, displays, i18n, theme
 from i18n import _
 from host_channel import Channel
 
 LOGO = Path(__file__).with_name('assets') / 'openparsec.png'
-VERSION = '0.2.0-mejorado5'
+VERSION = '0.2.0-mejorado6'
 
 def helper_path(name):
     for directory in ('/usr/libexec', '/usr/local/libexec'):
@@ -70,120 +70,121 @@ def rgba(hex_value, alpha):
 
 CSS_TEMPLATE = """
 window, window.background {
-    background-color: #0b0d14;
-    background-image: linear-gradient(160deg, #111422 0%, #090b11 100%);
-    color: #eceef5;
+    background-color: @BG@;
+    background-image: linear-gradient(160deg, @BG_GRAD1@ 0%, @BG_GRAD2@ 100%);
+    color: @FG@;
     font-family: "Inter", "Cantarell", "Noto Sans", "DejaVu Sans", sans-serif;
 }
 headerbar {
-    background-color: #0f111a;
+    background-color: @HEADER_BG@;
     background-image: none;
     border: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    border-bottom: 1px solid @BORDER_SOFT@;
     box-shadow: none;
     min-height: 54px;
     padding: 4px 12px;
 }
-headerbar .title { font-weight: 700; color: #f7f8fc; }
-headerbar .subtitle { color: #8f98b0; font-size: 11px; }
+headerbar .title { font-weight: 700; color: @TEXT_STRONG@; }
+headerbar .subtitle { color: @TEXT_SUB@; font-size: 11px; }
 headerbar button {
     background-image: none;
-    background-color: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    color: #dfe3ef;
+    background-color: @HEADER_BTN_BG@;
+    border: 1px solid @BORDER_STRONG@;
+    color: @TEXT_BTN@;
     border-radius: 9px;
     padding: 6px 14px;
     font-weight: 600;
     box-shadow: none;
 }
-headerbar button:hover { background-color: rgba(255, 255, 255, 0.12); }
-.header-title { font-size: 14px; font-weight: 700; color: #f7f8fc; }
-.header-sub { font-size: 11px; color: #8f98b0; }
+headerbar button:hover { background-color: @HEADER_BTN_HOVER@; }
+.header-title { font-size: 14px; font-weight: 700; color: @TEXT_STRONG@; }
+.header-sub { font-size: 11px; color: @TEXT_SUB@; }
 .header-pill {
-    background-color: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background-color: @CHIP_BG@;
+    border: 1px solid @CHIP_BORDER@;
     border-radius: 999px;
     padding: 4px 12px;
     font-size: 10px;
     font-weight: 700;
-    color: #c7cde0;
+    color: @TEXT_CHIP@;
 }
-.status-dot { font-size: 11px; color: #64748b; }
+.status-dot { font-size: 11px; color: @TEXT_DOT@; }
 .sidebar {
-    background-color: #0e1019;
-    border-left: 1px solid rgba(255, 255, 255, 0.06);
+    background-color: @SIDEBAR_BG@;
+    border-left: 1px solid @BORDER_SOFT@;
     padding: 16px 12px 14px 12px;
 }
 .side-dock {
-    background-image: linear-gradient(160deg, @A1_16@, rgba(255, 255, 255, 0.015));
+    background-image: linear-gradient(160deg, @A1_16@, @DOCK_TINT@);
     border: 1px solid @A1_22@;
     border-radius: 14px;
     padding: 14px;
     margin-bottom: 14px;
 }
 .side-dock-title { font-size: 9px; font-weight: 700; color: @A1_LIGHT@; }
-.side-dock-host { font-size: 14px; font-weight: 700; color: #f7f8fc; }
-.side-dock-status { font-size: 11px; color: #9aa3bb; }
+.side-dock-host { font-size: 14px; font-weight: 700; color: @TEXT_STRONG@; }
+.side-dock-status { font-size: 11px; color: @TEXT_DIM@; }
 .nav { background: transparent; }
 .nav row {
     background-color: transparent;
     border-right: 3px solid transparent;
     border-radius: 10px;
     margin: 2px 0;
-    color: #a7afc6;
+    color: @TEXT_NAV@;
 }
-.nav row:hover { background-color: rgba(255, 255, 255, 0.05); color: #f3f5fb; }
+.nav row:hover { background-color: @HOVER_BG@; color: @TEXT_HOVER@; }
 .nav row:selected {
     background-image: linear-gradient(270deg, @A1_30@, @A1_06@);
     border-right: 3px solid @A1_LIGHT@;
-    color: #ffffff;
+    color: @TEXT_BRIGHT@;
 }
 .nav-content { padding: 9px 12px 9px 12px; }
 .nav-label { font-weight: 600; }
 .nav-badge {
     background-color: @A1@;
-    color: #ffffff;
+    color: @ON_ACCENT@;
     border-radius: 999px;
     padding: 1px 8px;
     font-size: 10px;
     font-weight: 700;
 }
-.side-foot { margin: 10px 4px 0 4px; padding: 12px 4px 0 4px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
-.side-version { font-size: 10px; color: #7f89a3; font-weight: 600; }
+.side-foot { margin: 10px 4px 0 4px; padding: 12px 4px 0 4px; border-top: 1px solid @BORDER_SOFT@; }
+.side-version { font-size: 10px; color: @TEXT_FAINT@; font-weight: 600; }
 .swatch {
     padding: 0;
     min-width: 20px;
     min-height: 20px;
     border-radius: 999px;
-    border: 2px solid rgba(255, 255, 255, 0.14);
+    border: 2px solid @SWATCH_BORDER@;
     background-image: none;
     box-shadow: none;
 }
-.swatch:hover { border-color: rgba(255, 255, 255, 0.45); }
-.swatch-active { border: 2px solid #ffffff; }
+.swatch:hover { border-color: @SWATCH_BORDER_HOVER@; }
+.swatch-active { border: 2px solid @SWATCH_ACTIVE@; }
 .swatch-violet { background-color: #8b5cf6; }
 .swatch-blue { background-color: #3b82f6; }
 .swatch-emerald { background-color: #10b981; }
 .swatch-amber { background-color: #f59e0b; }
 .swatch-rose { background-color: #f43f5e; }
+.swatch-matugen { background-image: linear-gradient(135deg, @W1@, @W2@, @W3@); }
 .card {
-    background-color: #151823;
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0));
-    border: 1px solid rgba(255, 255, 255, 0.07);
+    background-color: @SURFACE@;
+    background-image: linear-gradient(180deg, @CARD_SHEEN@, rgba(255, 255, 255, 0));
+    border: 1px solid @BORDER_NORMAL@;
     border-radius: 16px;
     padding: 18px 20px;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+    box-shadow: 0 6px 18px @SHADOW@;
 }
 .hero {
-    background-image: linear-gradient(135deg, @A1_30@ 0%, #191c30 55%, #121826 100%);
+    background-image: linear-gradient(135deg, @A1_30@ 0%, @HERO_MID@ 55%, @HERO_END@ 100%);
     border: 1px solid @A1_35@;
     padding: 22px 24px;
 }
-.hero-title { font-size: 25px; font-weight: 800; color: #ffffff; }
+.hero-title { font-size: 25px; font-weight: 800; color: @TEXT_BRIGHT@; }
 .hero-eyebrow { font-size: 10px; font-weight: 700; color: @A1_LIGHT@; }
 .logo-badge {
-    background-color: rgba(255, 255, 255, 0.07);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background-color: @LOGO_BG@;
+    border: 1px solid @LOGO_BORDER@;
     border-radius: 18px;
     padding: 8px;
 }
@@ -194,58 +195,58 @@ headerbar button:hover { background-color: rgba(255, 255, 255, 0.12); }
     border-radius: 38px;
     background-image: linear-gradient(135deg, @A1@, @A2@);
     border: 4px solid @A1_22@;
-    color: #ffffff;
+    color: @ON_ACCENT@;
     box-shadow: none;
 }
 .power:hover { background-image: linear-gradient(135deg, @A1_LIGHT@, @A2@); }
 .power-off {
     background-image: none;
-    background-color: rgba(255, 255, 255, 0.06);
-    border: 4px solid rgba(255, 255, 255, 0.09);
-    color: #dfe3ef;
+    background-color: @HEADER_BTN_BG@;
+    border: 4px solid @BORDER_STRONG@;
+    color: @TEXT_BTN@;
 }
-.power-off:hover { background-color: rgba(255, 255, 255, 0.11); }
-.power-caption { font-size: 10px; font-weight: 700; color: #a7afc6; }
+.power-off:hover { background-color: @SOFT_HOVER@; }
+.power-caption { font-size: 10px; font-weight: 700; color: @TEXT_NAV@; }
 .screen-card {
-    background-color: #151823;
+    background-color: @SURFACE@;
     background-image: linear-gradient(160deg, @A1_10@, rgba(255, 255, 255, 0) 60%);
-    border: 1px solid rgba(255, 255, 255, 0.07);
+    border: 1px solid @BORDER_NORMAL@;
     border-radius: 16px;
     padding: 16px 18px;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+    box-shadow: 0 4px 14px @SHADOW_SMALL@;
 }
 .inset {
-    background-color: #10131c;
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    background-color: @SURFACE_ALT@;
+    border: 1px solid @BORDER_SOFT@;
     border-radius: 12px;
     padding: 14px;
 }
 .stat {
-    background-color: #10131c;
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    background-color: @SURFACE_ALT@;
+    border: 1px solid @BORDER_SOFT@;
     border-radius: 12px;
     padding: 12px 14px;
 }
 .toolbar {
-    background-color: #151823;
-    border: 1px solid rgba(255, 255, 255, 0.07);
+    background-color: @SURFACE@;
+    border: 1px solid @BORDER_NORMAL@;
     border-radius: 14px;
     padding: 12px 14px;
 }
 .pending-card {
-    background-image: linear-gradient(135deg, rgba(251, 191, 36, 0.10), rgba(255, 255, 255, 0));
-    border-color: rgba(251, 191, 36, 0.32);
+    background-image: linear-gradient(135deg, @WARN_TINT@, rgba(255, 255, 255, 0));
+    border-color: @WARN_BORDER@;
 }
 .eyebrow { font-size: 10px; font-weight: 700; color: @A1_LIGHT@; }
-.title { font-size: 24px; font-weight: 700; color: #f7f8fc; }
-.heading { font-size: 15px; font-weight: 700; color: #f2f4fa; }
-.dim { color: #9aa3bb; font-size: 12px; }
-.field-label { color: #cdd4e6; font-weight: 600; }
+.title { font-size: 24px; font-weight: 700; color: @TEXT_STRONG@; }
+.heading { font-size: 15px; font-weight: 700; color: @TEXT_HEADING@; }
+.dim { color: @TEXT_DIM@; font-size: 12px; }
+.field-label { color: @FIELD_LABEL@; font-weight: 600; }
 .value { font-size: 22px; font-weight: 700; color: @A1_LIGHT@; }
-.value-small { font-size: 16px; font-weight: 600; color: #e4e7f2; }
-.ok { color: #4ade80; }
-.warn { color: #fbbf24; }
-.off { color: #f87171; }
+.value-small { font-size: 16px; font-weight: 600; color: @TEXT_VALUE@; }
+.ok { color: @OK@; }
+.warn { color: @WARN@; }
+.off { color: @OFF@; }
 .pill {
     border-radius: 999px;
     padding: 3px 10px;
@@ -253,36 +254,36 @@ headerbar button:hover { background-color: rgba(255, 255, 255, 0.12); }
     font-weight: 700;
 }
 .pill-accent { background-color: @A1_22@; color: @A1_LIGHT@; }
-.pill-muted { background-color: rgba(255, 255, 255, 0.06); color: #a7afc6; }
-.pill-ok { background-color: rgba(74, 222, 128, 0.14); color: #86efac; }
-.pill-warn { background-color: rgba(251, 191, 36, 0.14); color: #fcd34d; }
+.pill-muted { background-color: @PILL_MUTED_BG@; color: @TEXT_NAV@; }
+.pill-ok { background-color: @OK_BG@; color: @OK_PILL@; }
+.pill-warn { background-color: @WARN_BG@; color: @WARN_PILL@; }
 .empty-state { padding: 36px 24px; }
-.empty-title { font-size: 17px; font-weight: 700; color: #f2f4fa; }
+.empty-title { font-size: 17px; font-weight: 700; color: @TEXT_HEADING@; }
 .expander-toggle {
     padding: 6px 12px;
     font-size: 12px;
 }
 .statusbar {
-    background-color: #0f111a;
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    background-color: @HEADER_BG@;
+    border-top: 1px solid @BORDER_SOFT@;
     padding: 8px 22px;
-    color: #9aa3bb;
+    color: @TEXT_DIM@;
     font-size: 11px;
 }
 .version-chip {
-    background-color: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.07);
+    background-color: @CHIP_BG@;
+    border: 1px solid @BORDER_NORMAL@;
     border-radius: 999px;
     padding: 2px 10px;
     font-size: 10px;
     font-weight: 600;
-    color: #8f98b0;
+    color: @TEXT_SUB@;
 }
 button {
     background-image: none;
-    background-color: #222738;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    color: #e6e9f4;
+    background-color: @BTN_BG@;
+    border: 1px solid @BORDER_BTN@;
+    color: @BTN_FG@;
     padding: 8px 16px;
     border-radius: 10px;
     font-weight: 600;
@@ -290,92 +291,198 @@ button {
     text-shadow: none;
     -gtk-icon-shadow: none;
 }
-button:hover { background-color: #2c3247; border-color: rgba(255, 255, 255, 0.15); }
-button:active { background-color: #1c2130; }
+button:hover { background-color: @BTN_HOVER@; border-color: @BORDER_BTN_HOVER@; }
+button:active { background-color: @BTN_ACTIVE@; }
 button.primary {
     background-image: linear-gradient(135deg, @A1@, @A2@);
     border-color: transparent;
-    color: #ffffff;
+    color: @ON_ACCENT@;
 }
 button.primary:hover { background-image: linear-gradient(135deg, @A1_LIGHT@, @A2@); }
 button.danger {
-    background-color: rgba(248, 113, 113, 0.10);
-    border-color: rgba(248, 113, 113, 0.28);
-    color: #fca5a5;
+    background-color: @DANGER_BG@;
+    border-color: @DANGER_BORDER@;
+    color: @DANGER_FG@;
 }
-button.danger:hover { background-color: rgba(248, 113, 113, 0.18); }
+button.danger:hover { background-color: @DANGER_HOVER@; }
 button.segment { padding: 6px 12px; font-size: 12px; }
-button.segment-active { background-image: linear-gradient(135deg, @A1@, @A2@); border-color: transparent; color: #ffffff; }
+button.segment-active { background-image: linear-gradient(135deg, @A1@, @A2@); border-color: transparent; color: @ON_ACCENT@; }
 button:disabled { opacity: 0.42; }
 entry, spinbutton, combobox button {
-    background-color: #0d1018;
+    background-color: @INPUT_BG@;
     background-image: none;
-    border: 1px solid rgba(255, 255, 255, 0.10);
+    border: 1px solid @BORDER_INPUT@;
     border-radius: 9px;
-    color: #eef0f7;
+    color: @INPUT_FG@;
     padding: 6px 10px;
     box-shadow: none;
 }
 entry:focus, spinbutton:focus, combobox button:focus { border-color: @A1@; }
 spinbutton entry { border: none; background-color: transparent; padding: 0; }
-spinbutton button { padding: 0 7px; background-color: rgba(255, 255, 255, 0.05); border: none; }
-combobox arrow { color: #9aa3bb; min-width: 14px; min-height: 14px; }
-checkbutton { color: #dfe3ef; }
+spinbutton button { padding: 0 7px; background-color: @HOVER_BG@; border: none; }
+combobox arrow { color: @TEXT_DIM@; min-width: 14px; min-height: 14px; }
+checkbutton { color: @TEXT_BTN@; }
 checkbutton check {
-    background-color: #0d1018;
+    background-color: @INPUT_BG@;
     background-image: none;
-    border: 1px solid rgba(255, 255, 255, 0.18);
+    border: 1px solid @CHECK_BORDER@;
     border-radius: 5px;
-    color: #ffffff;
+    color: @CHECK_FG@;
     -gtk-icon-shadow: none;
     box-shadow: none;
 }
 checkbutton check:checked {
     background-image: linear-gradient(135deg, @A1@, @A2@);
     border-color: transparent;
-    color: #ffffff;
+    color: @ON_ACCENT@;
 }
 switch {
-    background-color: #2a3042;
-    border: 1px solid rgba(255, 255, 255, 0.10);
+    background-color: @SWITCH_BG@;
+    border: 1px solid @BORDER_INPUT@;
     border-radius: 999px;
 }
 switch:checked { background-image: linear-gradient(135deg, @A1@, @A2@); border-color: transparent; }
-switch slider { background-color: #f8fafc; border-radius: 999px; border: none; }
-textview, textview text { background-color: #0b0e15; color: #d7dcec; font-family: monospace; font-size: 11px; }
-.journal-frame { background-color: #0b0e15; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 12px; }
-scrollbar slider { background-color: rgba(255, 255, 255, 0.14); border-radius: 999px; min-width: 6px; min-height: 6px; }
-scrollbar slider:hover { background-color: rgba(255, 255, 255, 0.26); }
+switch slider { background-color: @SLIDER@; border-radius: 999px; border: none; }
+textview, textview text { background-color: @VIEW_BG@; color: @VIEW_FG@; font-family: monospace; font-size: 11px; }
+.journal-frame { background-color: @VIEW_BG@; border: 1px solid @BORDER_NORMAL@; border-radius: 12px; }
+scrollbar slider { background-color: @SCROLLBAR@; border-radius: 999px; min-width: 6px; min-height: 6px; }
+scrollbar slider:hover { background-color: @SCROLLBAR_HOVER@; }
 infobar.pending revealer > box {
-    background-image: linear-gradient(135deg, @A1_28@, rgba(251, 191, 36, 0.10));
-    background-color: #1d1a33;
+    background-image: linear-gradient(135deg, @A1_28@, @WARN_TINT@);
+    background-color: @PENDING_BG@;
     border: 1px solid @A1_35@;
     border-radius: 12px;
     padding: 8px 12px;
     margin: 14px 26px 0 26px;
-    color: #ffffff;
+    color: @TEXT_BRIGHT@;
 }
 infobar.pending button { padding: 6px 14px; }
-messagedialog { background-color: #151823; }
-menu, .menu, popover { background-color: #181c29; color: #e8ebf5; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; }
+messagedialog { background-color: @DIALOG_BG@; }
+menu, .menu, popover { background-color: @MENU_BG@; color: @MENU_FG@; border: 1px solid @BORDER_BTN@; border-radius: 10px; }
 menuitem:hover { background-color: @A1_25@; }
-tooltip { background-color: #0d1018; color: #e8ebf5; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.1); }
+tooltip { background-color: @TOOLTIP_BG@; color: @TOOLTIP_FG@; border-radius: 8px; border: 1px solid @TOOLTIP_BORDER@; }
 """
 
 
-def build_css(accent):
-    _name, first, second = i18n.ACCENTS.get(accent, i18n.ACCENTS['violet'])
-    tokens = {
-        '@A1@': first,
-        '@A2@': second,
-        '@A1_LIGHT@': mix_hex(first, '#ffffff', 0.48),
+BASE_TOKENS = {
+    '@BG@': '#0b0d14', '@BG_GRAD1@': '#111422', '@BG_GRAD2@': '#090b11', '@FG@': '#eceef5',
+    '@HEADER_BG@': '#0f111a', '@TEXT_STRONG@': '#f7f8fc', '@TEXT_BRIGHT@': '#ffffff',
+    '@TEXT_SUB@': '#8f98b0', '@TEXT_DIM@': '#9aa3bb', '@TEXT_NAV@': '#a7afc6',
+    '@TEXT_HOVER@': '#f3f5fb', '@TEXT_FAINT@': '#7f89a3', '@TEXT_HEADING@': '#f2f4fa',
+    '@TEXT_BTN@': '#dfe3ef', '@TEXT_VALUE@': '#e4e7f2', '@FIELD_LABEL@': '#cdd4e6',
+    '@TEXT_CHIP@': '#c7cde0', '@TEXT_DOT@': '#64748b',
+    '@SIDEBAR_BG@': '#0e1019', '@SURFACE@': '#151823', '@SURFACE_ALT@': '#10131c',
+    '@DIALOG_BG@': '#151823', '@INPUT_BG@': '#0d1018', '@INPUT_FG@': '#eef0f7',
+    '@VIEW_BG@': '#0b0e15', '@VIEW_FG@': '#d7dcec', '@MENU_BG@': '#181c29',
+    '@MENU_FG@': '#e8ebf5', '@TOOLTIP_BG@': '#0d1018', '@TOOLTIP_FG@': '#e8ebf5',
+    '@TOOLTIP_BORDER@': 'rgba(255, 255, 255, 0.1)',
+    '@BTN_BG@': '#222738', '@BTN_FG@': '#e6e9f4', '@BTN_HOVER@': '#2c3247', '@BTN_ACTIVE@': '#1c2130',
+    '@HEADER_BTN_BG@': 'rgba(255, 255, 255, 0.06)', '@HEADER_BTN_HOVER@': 'rgba(255, 255, 255, 0.12)',
+    '@SOFT_HOVER@': 'rgba(255, 255, 255, 0.11)',
+    '@BORDER_SOFT@': 'rgba(255, 255, 255, 0.06)', '@BORDER_NORMAL@': 'rgba(255, 255, 255, 0.07)',
+    '@BORDER_BTN@': 'rgba(255, 255, 255, 0.08)', '@BORDER_STRONG@': 'rgba(255, 255, 255, 0.09)',
+    '@BORDER_INPUT@': 'rgba(255, 255, 255, 0.10)', '@BORDER_BTN_HOVER@': 'rgba(255, 255, 255, 0.15)',
+    '@CHECK_BORDER@': 'rgba(255, 255, 255, 0.18)', '@CHECK_FG@': '#ffffff',
+    '@HOVER_BG@': 'rgba(255, 255, 255, 0.05)', '@CHIP_BG@': 'rgba(255, 255, 255, 0.05)',
+    '@CHIP_BORDER@': 'rgba(255, 255, 255, 0.08)', '@LOGO_BG@': 'rgba(255, 255, 255, 0.07)',
+    '@LOGO_BORDER@': 'rgba(255, 255, 255, 0.12)', '@DOCK_TINT@': 'rgba(255, 255, 255, 0.015)',
+    '@CARD_SHEEN@': 'rgba(255, 255, 255, 0.025)', '@SHADOW@': 'rgba(0, 0, 0, 0.16)',
+    '@SHADOW_SMALL@': 'rgba(0, 0, 0, 0.14)', '@HERO_MID@': '#191c30', '@HERO_END@': '#121826',
+    '@PENDING_BG@': '#1d1a33',
+    '@SWATCH_BORDER@': 'rgba(255, 255, 255, 0.14)', '@SWATCH_BORDER_HOVER@': 'rgba(255, 255, 255, 0.45)',
+    '@SWATCH_ACTIVE@': '#ffffff', '@SCROLLBAR@': 'rgba(255, 255, 255, 0.14)',
+    '@SCROLLBAR_HOVER@': 'rgba(255, 255, 255, 0.26)', '@SWITCH_BG@': '#2a3042', '@SLIDER@': '#f8fafc',
+    '@OK@': '#4ade80', '@WARN@': '#fbbf24', '@OFF@': '#f87171', '@OK_PILL@': '#86efac',
+    '@OK_BG@': 'rgba(74, 222, 128, 0.14)', '@WARN_PILL@': '#fcd34d',
+    '@WARN_BG@': 'rgba(251, 191, 36, 0.14)', '@WARN_TINT@': 'rgba(251, 191, 36, 0.10)',
+    '@WARN_BORDER@': 'rgba(251, 191, 36, 0.32)', '@PILL_MUTED_BG@': 'rgba(255, 255, 255, 0.06)',
+    '@DANGER_BG@': 'rgba(248, 113, 113, 0.10)', '@DANGER_BORDER@': 'rgba(248, 113, 113, 0.28)',
+    '@DANGER_FG@': '#fca5a5', '@DANGER_HOVER@': 'rgba(248, 113, 113, 0.18)',
+    '@W1@': '#8b5cf6', '@W2@': '#6366f1', '@W3@': '#ec4899',
+}
+
+
+def matugen_tokens(palette):
+    """Base colour tokens for the wallpaper palette generated by iNiR / matugen."""
+    accent = palette['accent']; primary = palette['primary']; secondary = palette['secondary']
+    tertiary = palette['tertiary']; bg = palette['background']; window = palette['window_bg']
+    surface = palette['surface']; fg = palette['foreground']; on_surface = palette['on_surface']
+    subtext = palette['subtext']; border = palette['border']; border_subtle = palette['border_subtle']
+    elevated = palette['elevated']; elevated_hover = palette['elevated_hover']
+    elevated_active = palette['elevated_active']; dark = palette['mode'] != 'light'
+    success = palette['success']; warning = palette['warning']; error = palette['error']
+
+    def alpha(value, amount):
+        return rgba(value, amount)
+
+    return {
+        '@BG@': window, '@BG_GRAD1@': mix_hex(window, accent, 0.05), '@BG_GRAD2@': bg,
+        '@FG@': fg, '@HEADER_BG@': palette['header'], '@TEXT_STRONG@': fg, '@TEXT_BRIGHT@': fg,
+        '@TEXT_SUB@': subtext, '@TEXT_DIM@': subtext, '@TEXT_NAV@': on_surface,
+        '@TEXT_HOVER@': fg, '@TEXT_FAINT@': mix_hex(subtext, bg, 0.25), '@TEXT_HEADING@': fg,
+        '@TEXT_BTN@': fg, '@TEXT_VALUE@': fg, '@FIELD_LABEL@': fg, '@TEXT_CHIP@': on_surface,
+        '@TEXT_DOT@': subtext,
+        '@SIDEBAR_BG@': palette['sidebar'], '@SURFACE@': surface, '@SURFACE_ALT@': palette['surface_alt'],
+        '@DIALOG_BG@': palette['dialog'], '@INPUT_BG@': palette['input'], '@INPUT_FG@': fg,
+        '@VIEW_BG@': palette['view'], '@VIEW_FG@': fg, '@MENU_BG@': palette['popover'],
+        '@MENU_FG@': fg, '@TOOLTIP_BG@': palette['popover'], '@TOOLTIP_FG@': fg,
+        '@TOOLTIP_BORDER@': alpha(border_subtle, 0.75),
+        '@BTN_BG@': elevated, '@BTN_FG@': fg, '@BTN_HOVER@': elevated_hover,
+        '@BTN_ACTIVE@': elevated_active, '@HEADER_BTN_BG@': elevated,
+        '@HEADER_BTN_HOVER@': elevated_hover, '@SOFT_HOVER@': elevated_hover,
+        '@CHIP_BG@': elevated, '@CHIP_BORDER@': alpha(border_subtle, 0.75),
+        '@LOGO_BG@': elevated, '@LOGO_BORDER@': alpha(border_subtle, 0.85),
+        '@DOCK_TINT@': alpha(on_surface, 0.02),
+        '@CARD_SHEEN@': alpha(fg, 0.025 if dark else 0.015),
+        '@BORDER_SOFT@': alpha(border_subtle, 0.55), '@BORDER_NORMAL@': alpha(border_subtle, 0.75),
+        '@BORDER_BTN@': alpha(border_subtle, 0.75), '@BORDER_STRONG@': alpha(border, 0.45),
+        '@BORDER_INPUT@': alpha(border, 0.45), '@BORDER_BTN_HOVER@': border,
+        '@CHECK_BORDER@': alpha(border, 0.65), '@CHECK_FG@': fg,
+        '@HOVER_BG@': palette['hover'], '@PILL_MUTED_BG@': alpha(on_surface, 0.10),
+        '@SWATCH_BORDER@': alpha(on_surface, 0.28), '@SWATCH_BORDER_HOVER@': alpha(on_surface, 0.6),
+        '@SWATCH_ACTIVE@': fg,
+        '@SHADOW@': rgba('#000000', 0.18 if dark else 0.10),
+        '@SHADOW_SMALL@': rgba('#000000', 0.14 if dark else 0.08),
+        '@HERO_MID@': surface, '@HERO_END@': bg, '@PENDING_BG@': palette['dialog'],
+        '@SWITCH_BG@': palette['active'], '@SLIDER@': '#ffffff',
+        '@SCROLLBAR@': alpha(on_surface, 0.28), '@SCROLLBAR_HOVER@': alpha(on_surface, 0.5),
+        '@OK@': success, '@WARN@': warning, '@OFF@': error, '@OK_PILL@': success,
+        '@OK_BG@': alpha(success, 0.16), '@WARN_PILL@': warning, '@WARN_BG@': alpha(warning, 0.16),
+        '@WARN_TINT@': alpha(warning, 0.12), '@WARN_BORDER@': alpha(warning, 0.36),
+        '@DANGER_BG@': alpha(error, 0.12), '@DANGER_BORDER@': alpha(error, 0.34),
+        '@DANGER_FG@': error, '@DANGER_HOVER@': alpha(error, 0.20),
+        '@W1@': primary, '@W2@': secondary, '@W3@': tertiary,
     }
+
+
+def build_css(accent, palette=None):
+    tokens = dict(BASE_TOKENS)
+    if accent == 'matugen' and palette:
+        tokens.update(matugen_tokens(palette))
+        first = palette['accent']; second = palette['accent2']
+        light = palette['primary']; on_accent = palette['on_accent']
+        tokens['@W1@'] = palette['primary']; tokens['@W2@'] = palette['secondary']
+        tokens['@W3@'] = palette['tertiary']
+    else:
+        if accent == 'matugen':
+            _name, first, second = i18n.ACCENTS['violet']
+        else:
+            _name, first, second = i18n.ACCENTS.get(accent, i18n.ACCENTS['violet'])
+        light = mix_hex(first, '#ffffff', 0.48)
+        on_accent = '#ffffff'
+        if palette:
+            tokens['@W1@'] = palette['primary']; tokens['@W2@'] = palette['secondary']
+            tokens['@W3@'] = palette['tertiary']
+    tokens.update({'@A1@': first, '@A2@': second, '@A1_LIGHT@': light, '@ON_ACCENT@': on_accent})
     for alpha, label in ((0.06, '06'), (0.10, '10'), (0.16, '16'), (0.22, '22'), (0.25, '25'),
                          (0.28, '28'), (0.30, '30'), (0.35, '35')):
         tokens['@A1_' + label + '@'] = rgba(first, alpha)
     css = CSS_TEMPLATE
     for key, value in tokens.items():
         css = css.replace(key, value)
+    leftover = re.findall(r'@[A-Z0-9_]+@', css)
+    if leftover:
+        raise ValueError('unresolved CSS tokens: ' + ', '.join(sorted(set(leftover))))
     return css.encode()
 
 
@@ -555,11 +662,49 @@ class Sparkline(Gtk.DrawingArea):
         return False
 
 
+class PaletteStrip(Gtk.DrawingArea):
+    """Preview of the wallpaper palette: primary, secondary, tertiary, surfaces, text."""
+
+    def __init__(self):
+        super().__init__()
+        self.colors = []
+        self.set_size_request(190, 18)
+        self.connect('draw', self.on_draw)
+
+    def set_colors(self, colors):
+        self.colors = [value for value in colors if value][:6]
+        self.queue_draw()
+
+    def on_draw(self, widget, cr):
+        width = widget.get_allocated_width(); height = widget.get_allocated_height()
+        count = len(self.colors)
+        if not count:
+            return False
+        gap = 4.0; chip = (width - gap * (count - 1)) / count; radius = height / 2.0
+        for index, value in enumerate(self.colors):
+            r, g, b = hex_rgb(value)
+            x = index * (chip + gap)
+            cr.new_sub_path()
+            cr.arc(x + chip - radius, radius, radius, -1.5708, 0)
+            cr.arc(x + chip - radius, height - radius, radius, 0, 1.5708)
+            cr.arc(x + radius, height - radius, radius, 1.5708, 3.1416)
+            cr.arc(x + radius, radius, radius, 3.1416, 4.7124)
+            cr.close_path()
+            cr.set_source_rgb(r / 255.0, g / 255.0, b / 255.0)
+            cr.fill_preserve()
+            cr.set_source_rgba(0.5, 0.5, 0.5, 0.35)
+            cr.set_line_width(1.0)
+            cr.stroke()
+        return False
+
+
 class App(Gtk.Application):
     def __init__(self):
         super().__init__(application_id='org.openparsec.Desktop', flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.directory = Path(GLib.get_user_config_dir()) / 'openparsec'
         self.accent = i18n.load_accent()
+        self.palette = theme.load_palette()
+        self.palette_sig = theme.palette_signature()
         self.state = {}; self.online = False; self.stats = {}
         self.config = control.load(self.directory); self.applied = dict(self.config)
         self.loading = False; self.seen_state = False; self.connected = set(); self.guest_names = {}; self.guest_signature = None
@@ -648,11 +793,14 @@ class App(Gtk.Application):
         side.pack_start(self.nav, False, False, 0)
 
         foot = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); foot.get_style_context().add_class('side-foot')
-        accent_row = Gtk.Box(spacing=6)
-        accent_label = Gtk.Label(label=_('Accent color'), xalign=0); accent_label.get_style_context().add_class('dim'); accent_label.set_hexpand(True); accent_row.pack_start(accent_label, True, True, 0)
+        accent_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        accent_label = Gtk.Label(label=_('Accent color'), xalign=0); accent_label.get_style_context().add_class('dim')
+        accent_box.pack_start(accent_label, False, False, 0)
+        accent_row = Gtk.Box(spacing=5)
         self.side_swatches = []
         for code in i18n.ACCENTS: self.swatch_button(accent_row, code, self.side_swatches)
-        foot.pack_start(accent_row, False, False, 0)
+        accent_box.pack_start(accent_row, False, False, 0)
+        foot.pack_start(accent_box, False, False, 0)
         version_label = Gtk.Label(label='Open Parsec ' + VERSION, xalign=0); version_label.get_style_context().add_class('side-version'); foot.pack_start(version_label, False, False, 0)
         self.text(foot, _('The host runs only while this window is open.'), 'dim')
         side.pack_end(foot, False, False, 0)
@@ -745,8 +893,25 @@ class App(Gtk.Application):
     def tell(self, text):
         if hasattr(self, 'message'): self.message.set_text(text)
 
+    def accent_colors(self, code=None):
+        code = code or self.accent
+        if code == 'matugen':
+            if self.palette:
+                return (self.palette['accent'], self.palette['accent2'],
+                        self.palette['primary'], self.palette['on_accent'])
+            _name, first, second = i18n.ACCENTS['violet']
+            return first, second, mix_hex(first, '#ffffff', 0.48), '#ffffff'
+        _name, first, second = i18n.ACCENTS.get(code, i18n.ACCENTS['violet'])
+        return first, second, mix_hex(first, '#ffffff', 0.48), '#ffffff'
+
+    def palette_label(self):
+        if not self.palette:
+            return _('No wallpaper palette found (iNiR / matugen).')
+        name = self.palette.get('wallpaper_name') or _('current wallpaper')
+        return _('Wallpaper palette: {}  \u00b7  {}').format(name, self.palette.get('source') or 'matugen')
+
     def apply_css(self):
-        self.css_provider.load_from_data(build_css(self.accent))
+        self.css_provider.load_from_data(build_css(self.accent, self.palette))
 
     def swatch_button(self, parent, code, store):
         button = Gtk.Button()
@@ -754,7 +919,10 @@ class App(Gtk.Application):
         button.set_valign(Gtk.Align.CENTER)
         context = button.get_style_context()
         context.add_class('swatch'); context.add_class('swatch-' + code)
-        button.set_tooltip_text(_(i18n.ACCENTS[code][0]))
+        if code == 'matugen':
+            button.set_tooltip_text(_('Wallpaper (Matugen)') + '\n' + _('Follows the Material You palette generated by iNiR or matugen from the wallpaper. Updates live when the wallpaper changes.'))
+        else:
+            button.set_tooltip_text(_(i18n.ACCENTS[code][0]))
         button.connect('clicked', lambda *_a, c=code: self.set_accent(c))
         parent.pack_start(button, False, False, 0)
         store.append((code, button))
@@ -768,15 +936,60 @@ class App(Gtk.Application):
                 else: context.remove_class('swatch-active')
         if hasattr(self, 'accent_name'):
             self.accent_name.set_text(_(i18n.ACCENTS[self.accent][0]))
+        if hasattr(self, 'accent_detail'):
+            self.accent_detail.set_text(self.palette_label())
+        if hasattr(self, 'palette_strip'):
+            if self.palette:
+                self.palette_strip.set_colors([self.palette['primary'], self.palette['secondary'],
+                                               self.palette['tertiary'], self.palette['surface'],
+                                               self.palette['surface_container'], self.palette['foreground']])
+            else:
+                self.palette_strip.set_colors([])
+            self.palette_strip.set_visible(bool(self.palette))
+
+    def update_sparkline_accent(self):
+        if hasattr(self, 'sparkline'):
+            self.sparkline.set_accent(self.accent_colors()[0])
 
     def set_accent(self, code):
         if code not in i18n.ACCENTS or code == self.accent: return
         self.accent = code
         i18n.save_accent(code)
+        if code == 'matugen' and not self.palette:
+            self.palette = theme.load_palette()
+            self.palette_sig = theme.palette_signature()
         self.apply_css()
-        if hasattr(self, 'sparkline'): self.sparkline.set_accent(i18n.ACCENTS[code][1])
+        self.update_sparkline_accent()
         self.update_swatches()
-        self.tell(_('Accent color: {}').format(_(i18n.ACCENTS[code][0])))
+        if code == 'matugen' and not self.palette:
+            self.tell(_('No wallpaper palette found. Falling back to {}.').format(_('Violet')))
+        else:
+            self.tell(_('Accent color: {}').format(_(i18n.ACCENTS[code][0])))
+
+    def watch_palette(self):
+        if self.shutting_down:
+            return False
+        try:
+            signature = theme.palette_signature()
+        except OSError:
+            return True
+        if signature != self.palette_sig:
+            self.refresh_palette(announce=True)
+        return True
+
+    def refresh_palette(self, manual=False, announce=False):
+        self.palette = theme.load_palette()
+        self.palette_sig = theme.palette_signature()
+        self.apply_css()
+        self.update_sparkline_accent()
+        self.update_swatches()
+        if manual:
+            self.tell(_('Wallpaper palette reloaded.') if self.palette else _('No wallpaper palette found (iNiR / matugen).'))
+        elif announce and self.accent == 'matugen':
+            if self.palette:
+                self.tell(_('Wallpaper palette updated: {}').format(self.palette_label()))
+            else:
+                self.tell(_('No wallpaper palette found. Falling back to {}.').format(_('Violet')))
 
     # ---------- lifecycle ----------
     def on_delete(self, *_args):
@@ -795,6 +1008,7 @@ class App(Gtk.Application):
         self.start_session_helper()
         self.start_service()
         GLib.timeout_add(500, self.restore_on_open)
+        GLib.timeout_add_seconds(2, self.watch_palette)
 
     def cleanup_legacy_startup(self):
         config_home = Path(os.environ.get('XDG_CONFIG_HOME', Path.home() / '.config'))
@@ -1106,7 +1320,7 @@ class App(Gtk.Application):
         self.text(stats_titles, _('Refreshed every 2 seconds while the window is open.'), 'dim')
         stats_head.pack_start(stats_titles, True, True, 0)
         chart = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        self.sparkline = Sparkline(i18n.ACCENTS[self.accent][1]); chart.pack_start(self.sparkline, False, False, 0)
+        self.sparkline = Sparkline(self.accent_colors()[0]); chart.pack_start(self.sparkline, False, False, 0)
         caption = Gtk.Label(label=_('Last 80 seconds'), xalign=1); caption.get_style_context().add_class('dim'); chart.pack_start(caption, False, False, 0)
         stats_head.pack_end(chart, False, False, 0)
         grid = Gtk.Box(spacing=12, homogeneous=True); stats.pack_start(grid, False, False, 0)
@@ -1809,8 +2023,16 @@ class App(Gtk.Application):
         accent = self.card(left, _('Accent color'), _('Changes the highlights across the window. Saved immediately.'))
         swatches = Gtk.Box(spacing=8); accent.pack_start(swatches, False, False, 0)
         for code in i18n.ACCENTS: self.swatch_button(swatches, code, self.setting_swatches)
+        name_row = Gtk.Box(spacing=8); accent.pack_start(name_row, False, False, 0)
         self.accent_name = Gtk.Label(label=_(i18n.ACCENTS[self.accent][0]), xalign=0); self.accent_name.get_style_context().add_class('value-small')
-        accent.pack_start(self.accent_name, False, False, 0)
+        self.accent_name.set_hexpand(True); name_row.pack_start(self.accent_name, True, True, 0)
+        reload_button = Gtk.Button(label=_('Reload palette')); reload_button.get_style_context().add_class('segment')
+        reload_button.set_tooltip_text(_('Wallpaper (Matugen)') + ': ' + _('Reload palette'))
+        reload_button.connect('clicked', lambda *_a: self.refresh_palette(manual=True))
+        name_row.pack_end(reload_button, False, False, 0)
+        self.accent_detail = Gtk.Label(label='', xalign=0, wrap=True); self.accent_detail.get_style_context().add_class('dim')
+        accent.pack_start(self.accent_detail, False, False, 0)
+        self.palette_strip = PaletteStrip(); accent.pack_start(self.palette_strip, False, False, 0)
         self.update_swatches()
 
         clip = self.card(left, _('Clipboard'), _('Text only, owner only. Takes effect immediately, no restart.'))
@@ -1840,7 +2062,7 @@ class App(Gtk.Application):
             self.text(rights, _('Active: settings, service and custom resolutions work without a password.'), 'ok')
         else:
             self.text(rights, _('Inactive: each action opens a terminal for your password. A one-time install fixes that.'), 'warn')
-        self.settings_box.show_all(); self.loading = False
+        self.settings_box.show_all(); self.update_swatches(); self.loading = False
 
     def switch_language(self, code):
         if self.loading or not code or code == i18n.LANGUAGE: return

@@ -7,7 +7,7 @@
 **Host de Parsec para Linux con captura DRM/Vulkan, codificación por hardware (NVENC) y soporte multi-distribución.**
 
 [![Licencia](https://img.shields.io/badge/licencia-MIT-8A2BE2?style=for-the-badge)](LICENSE)
-[![Versión](https://img.shields.io/badge/versión-0.2.0--mejorado5-8A2BE2?style=for-the-badge)](https://github.com/Nubyunix/open-parsec-mejorado/releases/tag/v0.2.0-mejorado5)
+[![Versión](https://img.shields.io/badge/versión-0.2.0--mejorado6-8A2BE2?style=for-the-badge)](https://github.com/Nubyunix/open-parsec-mejorado/releases/tag/v0.2.0-mejorado6)
 [![Plataformas](https://img.shields.io/badge/Ubuntu%20·%20Arch%20·%20Void-8A2BE2?style=for-the-badge)](#-instalación)
 [![Systemd / runit](https://img.shields.io/badge/systemd%20%2F%20runit-compatible-8A2BE2?style=for-the-badge)](#-instalación)
 
@@ -26,7 +26,7 @@
 - 🖥️ **Hosting en Linux** con captura DRM/Vulkan y codificación por hardware H.264/HEVC (NVENC).
 - 🎮 **Multi-pantalla**: dos streams independientes con FPS, bitrate y códec por monitor (`HDMI-A-1` / `HDMI-A-2`).
 - 🌿 **niri / Wayland** con salida dual y conmutación de modos compatible con GNOME/Mutter.
-- 🎨 **Interfaz GTK 3** en inglés, español y francés: barra lateral de control a la derecha con dock del host, pill de estado, botón de encendido, perfiles rápidos y cinco colores de acento (violeta, azul, esmeralda, ámbar, rosa) aplicados en vivo y guardados en `~/.config/openparsec/ui.json`.
+- 🎨 **Interfaz GTK 3** en inglés, español y francés: barra lateral de control a la derecha con dock del host, pill de estado, botón de encendido, perfiles rápidos y cinco colores de acento (violeta, azul, esmeralda, ámbar, rosa) más **Fondo de pantalla (Matugen)**, que sigue la paleta Material You que iNiR o matugen generan a partir del fondo de pantalla y se actualiza en vivo cuando cambia el fondo. Se guarda en `~/.config/openparsec/ui.json`.
 - 🔔 **Aprobación de invitados**: notificaciones con foto de perfil de Parsec y botones para aceptar o rechazar solicitudes, además de tarjetas de solicitud en Sesiones.
 - 🔐 **Permisos sin contraseña** para el dueño local vía Polkit (regla `49-openparsec.rules`).
 - 🎛️ **Perfiles** de FPS, bitrate, códec y pantalla dual aplicables con un clic, con badges integrado/personalizado y fila de perfiles rápidos en el panel.
@@ -101,7 +101,7 @@ Los hosts usan los servicios de Parsec. Otras PCs, amigos y conexiones salientes
     </td>
     <td align="center" width="50%">
       <img src="docs/images/accent-emerald.png" alt="Acento esmeralda" width="100%"><br>
-      <sub><b>Colores de acento</b> · cinco temas aplicados en vivo y guardados entre sesiones</sub>
+      <sub><b>Colores de acento</b> · cinco temas más la paleta del fondo (Matugen), aplicados en vivo y guardados entre sesiones</sub>
     </td>
   </tr>
 </table>

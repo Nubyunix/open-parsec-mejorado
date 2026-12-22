@@ -34,7 +34,7 @@ if [ -z "$PYTHON" ]; then
 fi
 
 VERSION=$(cat "$APPDIR/usr/share/open-parsec/version" 2>/dev/null || true)
-[ -n "$VERSION" ] || VERSION=0.2.0-mejorado5
+[ -n "$VERSION" ] || VERSION=0.2.0-mejorado6
 
 usage() {
     cat <<EOF

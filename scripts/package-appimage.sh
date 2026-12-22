@@ -3,7 +3,7 @@
 # Usage: scripts/package-appimage.sh [version]   (binaries must already exist in bin/)
 set -eu
 cd "$(dirname "$0")/.."
-version=${1:-0.2.0-mejorado5}
+version=${1:-0.2.0-mejorado6}
 file_version=${2:-0.2.0}
 case "$version" in ''|*[!0-9A-Za-z.+~-]*) echo 'Invalid AppImage version' >&2; exit 2;; esac
 case "$file_version" in ''|*[!0-9A-Za-z.+~-]*) echo 'Invalid AppImage file version' >&2; exit 2;; esac
@@ -53,7 +53,7 @@ if command -v strip >/dev/null 2>&1; then
     strip "$app/bin/open-parsecd" "$app/bin/open-parsec-probe" 2>/dev/null || true
 fi
 install -m 755 open-parsec "$app/open-parsec"
-for file in displays.py i18n.py clipboard_gnome.py gnome_mode.py desktop_icons.py \
+for file in displays.py i18n.py theme.py clipboard_gnome.py gnome_mode.py desktop_icons.py \
     desktop_app.py host_channel.py control.py index.html app.js style.css; do
     install -m 644 "apps/control/$file" "$app/apps/control/$file"
 done

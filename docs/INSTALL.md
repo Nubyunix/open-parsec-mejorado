@@ -6,6 +6,8 @@ El host sigue el ciclo de vida de la ventana: **el servicio `open-parsecd` y el 
 
 Las resoluciones elegidas se aplican como modos temporales del compositor (`ApplyMonitorsConfig` con metodo `TEMPORARY`), nunca persistentes. La ultima resolucion confirmada de cada pantalla se guarda en `~/.config/openparsec/display-modes.json` y se vuelve a proponer al abrir la app; la configuracion de arranque del escritorio no se toca. Si se revierte o vence la confirmacion de 15 s, se recuerda el modo anterior para no volver a proponer el rechazado.
 
+El color de acento incluye la opcion **Fondo de pantalla (Matugen)** ademas de los cinco temas fijos. Cuando esta activa, la interfaz toma los colores de la paleta Material You generada desde el fondo por iNiR (`~/.local/state/quickshell/user/generated/app-palette.json` o `colors.json`) o por matugen (salidas configuradas en `~/.config/matugen` y `colors.json`/`palette.json` habituales) y se actualiza en vivo cuando cambia el fondo. La eleccion se guarda en `~/.config/openparsec/ui.json`.
+
 ## AppImage (amd64)
 
 1. Descarga `open-parsec-0.2.0-x86_64.AppImage` y su `.sha256` desde la pagina de Releases.
@@ -68,7 +70,7 @@ sudo xbps-install --repository=hostdir/binpkgs open-parsec
 sudo open-parsec-login --install
 ```
 
-El template usa como `distfiles` el source tarball de la release `v0.2.0-mejorado5`, por lo que el primer build necesita red. Abri **Open Parsec** desde el menu: la app inicia el servicio runit mientras la ventana esta abierta y lo detiene con `sv down` al cerrarla. El log queda en `/var/log/open-parsecd/current`.
+El template usa como `distfiles` el source tarball de la release `v0.2.0-mejorado6`, por lo que el primer build necesita red. Abri **Open Parsec** desde el menu: la app inicia el servicio runit mientras la ventana esta abierta y lo detiene con `sv down` al cerrarla. El log queda en `/var/log/open-parsecd/current`.
 
 Tambien podes usar `./install.sh` desde el `.tar.gz` (en musl reconstruye con `cargo` automaticamente) o desde el checkout.
 
@@ -79,7 +81,7 @@ Descarga `open-parsec-0.2.0-linux-x86_64.tar.gz` y su `.sha256` desde Releases, 
 ```sh
 sha256sum -c open-parsec-0.2.0-linux-x86_64.tar.gz.sha256
 tar -xzf open-parsec-0.2.0-linux-x86_64.tar.gz
-cd open-parsec-0.2.0-mejorado5
+cd open-parsec-0.2.0-mejorado6
 ./install.sh
 ```
 

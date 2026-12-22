@@ -1,5 +1,27 @@
 # Open Parsec mejorado: notas de version
 
+## 0.2.0-mejorado6 (fork no oficial)
+
+Fork no oficial basado en Open Parsec 0.2.0 (ver `UPSTREAM.md` y `LICENSE`, MIT). Esta version suma la integracion con el fondo de pantalla y matugen:
+
+- **Acento Fondo de pantalla (Matugen)**: nueva opcion en los swatches de la barra lateral y de Ajustes (`apps/control/theme.py`). Sigue la paleta Material You generada desde el fondo de pantalla por iNiR (`~/.local/state/quickshell/user/generated/app-palette.json` o `colors.json`) o por matugen (salidas declaradas en `~/.config/matugen/config.toml` o `templates.json` y archivos `colors.json`/`palette.json` habituales; tambien acepta la salida JSON anidada de plantillas de matugen y, como ultimo recurso, `~/.config/gtk-3.0/gtk.css`).
+- **Tema completo, no solo el acento**: con esa opcion la interfaz toma fondos, tarjetas, barra lateral, header, botones, entradas, menus, textos, estados y acentos de la paleta del wallpaper, respetando el contraste (`on_primary`/`on_accent`) y los modos oscuro y claro. El CSS dinamico (`build_css`) usa tokens para todas las superficies; los cinco acentos fijos conservan el tema oscuro original.
+- **Actualizacion en vivo**: la app revisa los archivos de paleta cada 2 segundos; si cambia el wallpaper y iNiR/matugen regeneran los colores, la ventana se recolorea sola sin reiniciar. En Ajustes se muestran el nombre del wallpaper, la fuente (`iNiR`, `matugen` o `GTK`), una tira de vista previa de la paleta y el boton **Recargar paleta**. Si no hay paleta disponible, usa Violeta como respaldo y lo avisa.
+- La eleccion se guarda en `~/.config/openparsec/ui.json` (`"accent": "matugen"`); el swatch de Matugen muestra un degradado con los colores primario, secundario y terciario actuales.
+- Traducciones completas en espanol y frances para todas las cadenas nuevas, pruebas unitarias nuevas (`tests/openparsec/test_theme.py`) y `theme.py` incluido en el `.deb`, AppImage, PKGBUILD de Arch, template de Void y `.tar.gz`.
+- Se mantienen el ciclo de vida ligado a la ventana, los modos guardados y restaurados temporalmente, el empaquetado multi-distro y los nombres de archivo `0.2.0`.
+
+Artefactos de la release `v0.2.0-mejorado6`:
+
+- `open-parsec_0.2.0_amd64.deb` + `.sha256`
+- `open-parsec-0.2.0-x86_64.AppImage` + `.sha256`
+- `open-parsec-0.2.0-linux-x86_64.tar.gz` + `.sha256`
+- `open-parsec-0.2.0-source.tar.gz` + `.sha256` (usado por el PKGBUILD de Arch y el template de Void)
+
+Ver `docs/INSTALL.md` para instalacion, requisitos y desinstalacion.
+
+---
+
 ## 0.2.0-mejorado5 (fork no oficial)
 
 Fork no oficial basado en Open Parsec 0.2.0 (ver `UPSTREAM.md` y `LICENSE`, MIT). Esta version renueva la interfaz:
