@@ -1,8 +1,8 @@
 # Maintainer: Nubyunix <278818735+Nubyunix@users.noreply.github.com>
 pkgname=open-parsec
-pkgver=0.2.0.mejorado7
+pkgver=0.2.0.mejorado8
 pkgrel=1
-_ver=0.2.0-mejorado7
+_ver=0.2.0-mejorado8
 pkgdesc="Open Parsec host for Linux (fork mejorado)"
 arch=('x86_64')
 url="https://github.com/Nubyunix/open-parsec-mejorado"
@@ -15,7 +15,7 @@ optdepends=('kscreen: KDE Plasma display configuration')
 
 makedepends=('rust')
 source=("https://github.com/Nubyunix/open-parsec-mejorado/releases/download/v${_ver}/open-parsec-0.2.0-source.tar.gz")
-sha256sums=('12c5561c56fa7ec1f9edcc77e8d1b12326ee6864c5020551be21089d869f4942')
+sha256sums=('443e8846a75f0379633566f8b5b9d55642a495dc7f092a96585413632d53bac5')
 install=open-parsec.install
 
 prepare() {

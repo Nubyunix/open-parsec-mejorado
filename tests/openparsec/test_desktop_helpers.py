@@ -63,6 +63,27 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(desktop_app.initial_window_size(1024, 768), (944, 668))
         self.assertEqual(desktop_app.initial_window_size(640, 480), (820, 520))
 
+    def test_ellipsize_combo_sets_cell_properties(self):
+        class Cell:
+            def __init__(self):
+                self.props = {}
+            def set_property(self, name, value):
+                self.props[name] = value
+        class Combo:
+            def __init__(self):
+                self.cells = [Cell(), Cell()]
+            def get_cells(self):
+                return self.cells
+        combo = desktop_app.ellipsize_combo(Combo(), 24)
+        for cell in combo.cells:
+            self.assertEqual(cell.props['ellipsize'], desktop_app.Pango.EllipsizeMode.END)
+            self.assertEqual(cell.props['max-width-chars'], 24)
+
+    def test_narrow_layout_threshold(self):
+        self.assertTrue(desktop_app.is_narrow_layout(899, 900))
+        self.assertFalse(desktop_app.is_narrow_layout(900, 900))
+        self.assertFalse(desktop_app.is_narrow_layout(0, 900))
+
     def test_iconify_ignored_detects_wayland_and_x11(self):
         iconified = int(desktop_app.Gdk.WindowState.ICONIFIED)
         self.assertTrue(desktop_app.iconify_ignored(FakeWindow(active=True), True))

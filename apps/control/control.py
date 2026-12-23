@@ -156,7 +156,7 @@ def service_status():
 def doctor(check_network=False):
     try: probe = run([binary("open-parsec-probe")], 12)
     except OSError as e: probe = {"ok":False,"error":str(e)}
-    return {"version":"0.2.0-mejorado7","session":os.getenv("XDG_SESSION_TYPE","unknown"),
+    return {"version":"0.2.0-mejorado8","session":os.getenv("XDG_SESSION_TYPE","unknown"),
         "desktop":os.getenv("XDG_CURRENT_DESKTOP","unknown"),
         "nvidia":run(["nvidia-smi","--query-gpu=name,driver_version,pci.bus_id","--format=csv,noheader"]),
         "probe":probe, "service":service_status(),

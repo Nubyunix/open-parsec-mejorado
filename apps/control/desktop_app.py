@@ -23,7 +23,7 @@ from i18n import _
 from host_channel import Channel
 
 LOGO = Path(__file__).with_name('assets') / 'openparsec.png'
-VERSION = '0.2.0-mejorado7'
+VERSION = '0.2.0-mejorado8'
 
 def helper_path(name):
     for directory in ('/usr/libexec', '/usr/local/libexec'):
@@ -604,6 +604,37 @@ def initial_window_size(available_width, available_height):
     return width, height
 
 
+def ellipsize_combo(combo, max_chars=20):
+    """Let a text combo shrink instead of forcing the window wider."""
+    try:
+        for cell in combo.get_cells():
+            cell.set_property('ellipsize', Pango.EllipsizeMode.END)
+            cell.set_property('max-width-chars', max_chars)
+    except Exception:
+        pass
+    return combo
+
+
+def is_narrow_layout(width, threshold=900):
+    return bool(width) and width < threshold
+
+
+class ResponsiveColumns(Gtk.Box):
+    """Two columns on wide windows, stacked on narrow ones."""
+
+    def __init__(self, threshold=900, spacing=16):
+        super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=spacing)
+        self.threshold = threshold
+        self._narrow = None
+
+    def update_width(self, width):
+        narrow = is_narrow_layout(width, self.threshold)
+        if narrow == self._narrow:
+            return
+        self._narrow = narrow
+        self.set_orientation(Gtk.Orientation.VERTICAL if narrow else Gtk.Orientation.HORIZONTAL)
+
+
 def is_wayland_window(window):
     try:
         display = window.get_display() or Gdk.Display.get_default()
@@ -846,6 +877,9 @@ class App(Gtk.Application):
         self.stack.set_hexpand(True); self.stack.set_vexpand(True)
 
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); side.get_style_context().add_class('sidebar'); side.set_size_request(252, -1)
+        # Expanding widgets inside the sidebar (the Start button) must not make
+        # the sidebar itself expand and shift the whole page to the right.
+        side.set_hexpand(False)
         body.pack_start(side, False, False, 0)
         body.pack_start(self.stack, True, True, 0)
         dock = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); dock.get_style_context().add_class('side-dock')
@@ -877,9 +911,14 @@ class App(Gtk.Application):
         accent_box.pack_start(accent_row, False, False, 0)
         foot.pack_start(accent_box, False, False, 0)
         version_label = Gtk.Label(label='Open Parsec ' + VERSION, xalign=0); version_label.get_style_context().add_class('side-version'); foot.pack_start(version_label, False, False, 0)
-        self.text(foot, _('The host runs only while this window is open.'), 'dim')
+        foot_note = self.text(foot, _('The host runs only while this window is open.'), 'dim')
+        foot_note.set_max_width_chars(24)
         side.pack_end(foot, False, False, 0)
 
+        self.responsive_boxes = []
+        self._layout_width = None
+        self._layout_scheduled = False
+        self.stack.connect('size-allocate', self.on_stack_size_allocate)
         self.page_rows = {}; self.nav_badges = {}; self.page_keys = []; self.current_page = 'home'
         self.message = Gtk.Label(xalign=0, wrap=True); self.message.get_style_context().add_class('dim'); self.message.set_hexpand(True)
         statusbar = Gtk.Box(spacing=8); statusbar.get_style_context().add_class('statusbar')
@@ -909,6 +948,35 @@ class App(Gtk.Application):
             self.stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT if forward else Gtk.StackTransitionType.SLIDE_RIGHT)
         self.current_page = key
         self.stack.set_visible_child_name(key)
+
+    def on_stack_size_allocate(self, _widget, allocation):
+        width = allocation.width
+        if width == self._layout_width:
+            return
+        self._layout_width = width
+        if not self._layout_scheduled:
+            self._layout_scheduled = True
+            GLib.idle_add(self.apply_responsive_layout)
+
+    def apply_responsive_layout(self):
+        self._layout_scheduled = False
+        width = self._layout_width or 0
+        alive = []
+        for box in getattr(self, 'responsive_boxes', []):
+            if box.get_parent() is None:
+                continue
+            alive.append(box)
+            box.update_width(width)
+        self.responsive_boxes = alive
+        return False
+
+    def responsive_columns(self, threshold=900):
+        box = ResponsiveColumns(threshold)
+        self.responsive_boxes = [b for b in getattr(self, 'responsive_boxes', []) if b.get_parent() is not None]
+        self.responsive_boxes.append(box)
+        if self._layout_width:
+            box.update_width(self._layout_width)
+        return box
 
     def select_page(self, key):
         row = getattr(self, 'page_rows', {}).get(key)
@@ -1011,6 +1079,7 @@ class App(Gtk.Application):
                 else: context.remove_class('swatch-active')
         if hasattr(self, 'accent_name'):
             self.accent_name.set_text(_(i18n.ACCENTS[self.accent][0]))
+            self.accent_name.set_tooltip_text(self.accent_name.get_text())
         if hasattr(self, 'accent_detail'):
             self.accent_detail.set_text(self.palette_label())
         if hasattr(self, 'palette_strip'):
@@ -1373,6 +1442,8 @@ class App(Gtk.Application):
         self.text(names, _('HOST STATUS'), 'hero-eyebrow')
         name = self.config['name']
         self.hostname = Gtk.Label(label=name if name != 'Open Parsec' else socket.gethostname(), xalign=0)
+        self.hostname.set_ellipsize(Pango.EllipsizeMode.END)
+        self.hostname.set_tooltip_text(self.hostname.get_text())
         self.hostname.get_style_context().add_class('hero-title'); names.pack_start(self.hostname, False, False, 0)
         self.status = self.text(names, _('Connecting to the service…'), 'dim')
         self.clip_status = self.text(names, '', 'dim')
@@ -1419,12 +1490,15 @@ class App(Gtk.Application):
         self.sparkline = Sparkline(self.accent_colors()[0]); chart.pack_start(self.sparkline, False, False, 0)
         caption = Gtk.Label(label=_('Last 80 seconds'), xalign=1); caption.get_style_context().add_class('dim'); chart.pack_start(caption, False, False, 0)
         stats_head.pack_end(chart, False, False, 0)
-        grid = Gtk.Box(spacing=12, homogeneous=True); stats.pack_start(grid, False, False, 0)
+        grid = Gtk.FlowBox(); grid.set_selection_mode(Gtk.SelectionMode.NONE); grid.set_can_focus(False)
+        grid.set_homogeneous(True); grid.set_max_children_per_line(5); grid.set_min_children_per_line(1)
+        grid.set_column_spacing(12); grid.set_row_spacing(12)
+        stats.pack_start(grid, False, False, 0)
         self.stat_values = {}
         for key, title in (('nvenc', 'NVENC load'), ('encode_ms', 'Encoding'), ('rtt', 'Network latency'),
                            ('nvenc_ms', 'Encoder latency'), ('sessions', 'Encoded streams')):
             tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4); tile.get_style_context().add_class('stat')
-            grid.pack_start(tile, True, True, 0)
+            grid.add(tile)
             value = Gtk.Label(label='—', xalign=0); value.get_style_context().add_class('value')
             caption = Gtk.Label(label=_(title), xalign=0); caption.get_style_context().add_class('dim')
             tile.pack_start(value, False, False, 0); tile.pack_start(caption, False, False, 0); self.stat_values[key] = value
@@ -1481,6 +1555,8 @@ class App(Gtk.Application):
             head = Gtk.Box(spacing=10); card.pack_start(head, False, False, 0)
             head.pack_start(Gtk.Image.new_from_icon_name('video-display-symbolic', Gtk.IconSize.MENU), False, False, 0)
             title = Gtk.Label(label=f"{_(role)}  ·  {connector}  ·  " + (monitor['name'] if monitor else _('not detected')), xalign=0)
+            title.set_ellipsize(Pango.EllipsizeMode.END)
+            title.set_tooltip_text(title.get_text())
             title.get_style_context().add_class('heading'); head.pack_start(title, True, True, 0)
             if fps_key == 'fps2':
                 switch = Gtk.Switch(active=self.config['dual'], valign=Gtk.Align.CENTER)
@@ -1498,6 +1574,7 @@ class App(Gtk.Application):
                 for mode in ordered:
                     combo.append(mode['id'], mode_text(mode) + (_('   (current)') if mode['current'] else '') + ('   ★' if mode['preferred'] else ''))
                 if monitor['current']: combo.set_active_id(monitor['current']['id'])
+                ellipsize_combo(combo)
                 modes.pack_start(combo, True, True, 0)
                 change = Gtk.Button(label=_('Switch mode'))
                 change.connect('clicked', lambda _b, c=combo, n=connector: self.change_mode(n, c.get_active_id()))
@@ -1519,7 +1596,7 @@ class App(Gtk.Application):
             self.row(grid, line, _('Max bitrate (Mbit/s)'), rate); line += 1
             codec = Gtk.ComboBoxText()
             codec.append('h264', _('H.264  (most compatible)')); codec.append('hevc', _('HEVC / H.265  (better picture at the same bitrate)'))
-            codec.set_active_id(self.config[codec_key]); codec.connect('changed', lambda c, key=codec_key: self.change(key, c.get_active_id()))
+            codec.set_active_id(self.config[codec_key]); ellipsize_combo(codec, 24); codec.connect('changed', lambda c, key=codec_key: self.change(key, c.get_active_id()))
             hint = _('Falls back to H.264 if the Parsec client cannot decode HEVC.') if codec_key == 'codec' else \
                 _('Falls back to H.264 if the Parsec client does not offer HEVC for this screen. Experimental.')
             self.row(grid, line, _('Codec'), codec, hint); line += 2
@@ -1584,14 +1661,21 @@ class App(Gtk.Application):
         if missing:
             restore = self.button(box, _('Restore my custom resolutions'), lambda: self.push_custom(connector, drm, saved, None), 'primary')
             restore.set_halign(Gtk.Align.START); restore.set_sensitive(not locked and supported)
-        add = Gtk.Box(spacing=8); box.pack_start(add, False, False, 0)
+        add = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8); box.pack_start(add, False, False, 0)
+        add_fields = Gtk.Box(spacing=6); add.pack_start(add_fields, False, False, 0)
+        add_last = Gtk.Box(spacing=6); add.pack_start(add_last, False, False, 0)
         current = monitor['current'] if monitor and monitor['current'] else {'width': 1920, 'height': 1080, 'refresh': 60}
         spins = []
-        for label, low, high, value in ((_('Width'), 640, 4095, current['width']), (_('Height'), 480, 4095, current['height']),
-                                        (_('Hz'), 24, 240, round(current['refresh']))):
-            add.pack_start(Gtk.Label(label=label), False, False, 0)
-            spin = Gtk.SpinButton.new_with_range(low, high, 1); spin.set_value(value); add.pack_start(spin, True, True, 0); spins.append(spin)
-        add_button = self.button(add, _('Add and try'), lambda: self.add_custom(connector, drm, *(s.get_value_as_int() for s in spins)), 'primary')
+        for index, (label, low, high, value) in enumerate((
+                (_('Width'), 640, 4095, current['width']), (_('Height'), 480, 4095, current['height']),
+                (_('Hz'), 24, 240, round(current['refresh'])))):
+            row_box = add_fields if index < 2 else add_last
+            row_box.pack_start(Gtk.Label(label=label), False, False, 0)
+            spin = Gtk.SpinButton.new_with_range(low, high, 1)
+            spin.set_width_chars(5); spin.set_max_width_chars(6); spin.set_value(value)
+            row_box.pack_start(spin, False, False, 0); spins.append(spin)
+        add_button = self.button(add_last, _('Add and try'), lambda: self.add_custom(connector, drm, *(s.get_value_as_int() for s in spins)), 'primary')
+        add_button.set_valign(Gtk.Align.CENTER)
         add_button.set_sensitive(not locked and supported)
         toggle.set_active(bool(saved)); sync_toggle(toggle)
         revealer.set_reveal_child(bool(saved))
@@ -1714,13 +1798,18 @@ class App(Gtk.Application):
     def profiles_page(self):
         box = self.page(_('Profiles'), 'profiles', 'emblem-system-symbolic')
         self.text(box, _('A profile changes FPS, bitrate, codecs and dual screen in one click, then restarts the service. A personal profile can also remember the screen modes.'), 'dim')
-        self.profiles_box = Gtk.Grid(column_homogeneous=True, column_spacing=14, row_spacing=14)
+        self.profiles_box = Gtk.FlowBox(); self.profiles_box.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.profiles_box.set_can_focus(False); self.profiles_box.set_homogeneous(True)
+        self.profiles_box.set_max_children_per_line(2); self.profiles_box.set_min_children_per_line(1)
+        self.profiles_box.set_column_spacing(14); self.profiles_box.set_row_spacing(14)
         box.pack_start(self.profiles_box, False, False, 0)
         save = self.card(box, _('Save the current settings as a profile'))
         line = Gtk.Box(spacing=10); save.pack_start(line, False, False, 0)
-        self.profile_name = Gtk.Entry(placeholder_text=_('Profile name')); line.pack_start(self.profile_name, True, True, 0)
-        self.profile_modes = Gtk.CheckButton(label=_('Include the screen modes')); line.pack_start(self.profile_modes, False, False, 0)
+        self.profile_name = Gtk.Entry(placeholder_text=_('Profile name'))
+        self.profile_name.set_width_chars(12); self.profile_name.set_max_width_chars(30)
+        line.pack_start(self.profile_name, True, True, 0)
         self.button(line, _('Save'), self.save_profile, 'primary')
+        self.profile_modes = Gtk.CheckButton(label=_('Include the screen modes')); save.pack_start(self.profile_modes, False, False, 0)
         self.fill_profiles()
 
     def describe_lines(self, profile):
@@ -1739,12 +1828,12 @@ class App(Gtk.Application):
     def fill_profiles(self):
         self.clear(self.profiles_box)
         custom = self.custom_profiles()
-        for index, (name, profile) in enumerate(self.profiles().items()):
+        for name, profile in self.profiles().items():
             card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             card.get_style_context().add_class('card'); card.get_style_context().add_class('screen-card')
-            self.profiles_box.attach(card, index % 2, index // 2, 1, 1)
+            self.profiles_box.add(card)
             head = Gtk.Box(spacing=8); card.pack_start(head, False, False, 0)
-            title = Gtk.Label(label=self.profile_label(name), xalign=0); title.get_style_context().add_class('heading'); title.set_hexpand(True); head.pack_start(title, True, True, 0)
+            title = Gtk.Label(label=self.profile_label(name), xalign=0); title.get_style_context().add_class('heading'); title.set_hexpand(True); title.set_ellipsize(Pango.EllipsizeMode.END); head.pack_start(title, True, True, 0)
             badge = Gtk.Label(label=_('Built-in') if name not in custom else _('Custom'))
             badge.get_style_context().add_class('pill'); badge.get_style_context().add_class('pill-muted' if name not in custom else 'pill-accent')
             badge.set_valign(Gtk.Align.CENTER); head.pack_end(badge, False, False, 0)
@@ -1949,7 +2038,8 @@ class App(Gtk.Application):
             top.pack_start(self.avatar_widget(offer.get('user_id'), 52), False, False, 0)
             name = str(offer.get('name') or _('Remote client'))
             texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4); top.pack_start(texts, True, True, 0)
-            title = Gtk.Label(label=name, xalign=0); title.get_style_context().add_class('heading'); texts.pack_start(title, False, False, 0)
+            title = Gtk.Label(label=name, xalign=0); title.set_ellipsize(Pango.EllipsizeMode.END); title.set_tooltip_text(name)
+            title.get_style_context().add_class('heading'); texts.pack_start(title, False, False, 0)
             self.text(texts, _('Wants to connect to this PC'), 'warn')
             actions = Gtk.Box(spacing=8); top.pack_start(actions, False, False, 0)
             self.button(actions, _('Reject'), lambda a=offer.get('attempt'): self.request({'reject': a}), 'danger')
@@ -1974,7 +2064,8 @@ class App(Gtk.Application):
             top.pack_start(self.avatar_widget(guest.get('user_id'), 52), False, False, 0)
             name = str(guest.get('name') or _('Remote client'))
             texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4); top.pack_start(texts, True, True, 0)
-            title = Gtk.Label(label=name, xalign=0); title.get_style_context().add_class('heading'); texts.pack_start(title, False, False, 0)
+            title = Gtk.Label(label=name, xalign=0); title.set_ellipsize(Pango.EllipsizeMode.END); title.set_tooltip_text(name)
+            title.get_style_context().add_class('heading'); texts.pack_start(title, False, False, 0)
             roles = Gtk.Box(spacing=8); texts.pack_start(roles, False, False, 0)
             role = Gtk.Label(label=_('Owner') if guest.get('owner') else _('Guest'))
             role.get_style_context().add_class('pill'); role.get_style_context().add_class('pill-accent' if guest.get('owner') else 'pill-muted')
@@ -2059,14 +2150,17 @@ class App(Gtk.Application):
     # ---------- log ----------
     def journal_page(self):
         box = self.page(_('Log'), 'journal', 'utilities-terminal-symbolic')
-        bar = Gtk.Box(spacing=10); bar.get_style_context().add_class('toolbar'); box.pack_start(bar, False, False, 0)
+        bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8); bar.get_style_context().add_class('toolbar'); box.pack_start(bar, False, False, 0)
+        top_bar = Gtk.Box(spacing=10); bar.pack_start(top_bar, False, False, 0)
         self.journal_filter = Gtk.SearchEntry(placeholder_text=_('Filter…')); self.journal_filter.connect('search-changed', lambda *_a: self.load_journal())
-        bar.pack_start(self.journal_filter, True, True, 0)
+        self.journal_filter.set_width_chars(12)
+        top_bar.pack_start(self.journal_filter, True, True, 0)
+        self.button(top_bar, _('Refresh'), self.load_journal)
+        self.button(top_bar, _('Copy'), self.copy_journal)
+        filters = Gtk.Box(spacing=14); bar.pack_start(filters, False, False, 0)
         self.journal_quiet = Gtk.CheckButton(label=_('Hide repetitive lines'), active=True)
-        self.journal_quiet.connect('toggled', lambda *_a: self.load_journal()); bar.pack_start(self.journal_quiet, False, False, 0)
-        self.journal_follow = Gtk.CheckButton(label=_('Follow')); bar.pack_start(self.journal_follow, False, False, 0)
-        self.button(bar, _('Refresh'), self.load_journal)
-        self.button(bar, _('Copy'), self.copy_journal)
+        self.journal_quiet.connect('toggled', lambda *_a: self.load_journal()); filters.pack_start(self.journal_quiet, False, False, 0)
+        self.journal_follow = Gtk.CheckButton(label=_('Follow')); filters.pack_start(self.journal_follow, False, False, 0)
         meta = Gtk.Box(spacing=10); box.pack_start(meta, False, False, 0)
         self.journal_count = Gtk.Label(label='', xalign=0); self.journal_count.get_style_context().add_class('dim'); meta.pack_start(self.journal_count, False, False, 0)
         scroll = Gtk.ScrolledWindow(); scroll.set_size_request(-1, 480); scroll.get_style_context().add_class('journal-frame')
@@ -2107,7 +2201,7 @@ class App(Gtk.Application):
     def fill_settings(self):
         self.loading = True; self.clear(self.settings_box)
         self.setting_swatches = []
-        columns = Gtk.Box(spacing=16); self.settings_box.pack_start(columns, False, False, 0)
+        columns = self.responsive_columns(); self.settings_box.pack_start(columns, False, False, 0)
         left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16); left.set_size_request(330, -1); columns.pack_start(left, False, False, 0)
         right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16); right.set_hexpand(True); columns.pack_start(right, True, True, 0)
 
@@ -2124,7 +2218,8 @@ class App(Gtk.Application):
         for code in i18n.ACCENTS: self.swatch_button(swatches, code, self.setting_swatches)
         name_row = Gtk.Box(spacing=8); accent.pack_start(name_row, False, False, 0)
         self.accent_name = Gtk.Label(label=_(i18n.ACCENTS[self.accent][0]), xalign=0); self.accent_name.get_style_context().add_class('value-small')
-        self.accent_name.set_hexpand(True); name_row.pack_start(self.accent_name, True, True, 0)
+        self.accent_name.set_hexpand(True); self.accent_name.set_ellipsize(Pango.EllipsizeMode.END)
+        name_row.pack_start(self.accent_name, True, True, 0)
         reload_button = Gtk.Button(label=_('Reload palette')); reload_button.get_style_context().add_class('segment')
         reload_button.set_tooltip_text(_('Wallpaper (Matugen)') + ': ' + _('Reload palette'))
         reload_button.connect('clicked', lambda *_a: self.refresh_palette(manual=True))
@@ -2142,7 +2237,8 @@ class App(Gtk.Application):
 
         host = self.card(right, _('Host'))
         grid = Gtk.Grid(column_spacing=16, row_spacing=10); host.pack_start(grid, False, False, 0)
-        name = Gtk.Entry(text=self.config['name']); name.connect('changed', lambda e: self.change('name', e.get_text()))
+        name = Gtk.Entry(text=self.config['name']); name.set_width_chars(12); name.set_max_width_chars(40)
+        name.connect('changed', lambda e: self.change('name', e.get_text()))
         self.row(grid, 0, _('PC name'), name, label_width=160)
         guests = Gtk.Switch(active=self.config['allow_guests'], halign=Gtk.Align.START)
         guests.connect('notify::active', lambda s, _p: self.change('allow_guests', s.get_active()))

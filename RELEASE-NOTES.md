@@ -1,5 +1,27 @@
 # Open Parsec mejorado: notas de version
 
+## 0.2.0-mejorado8 (fork no oficial)
+
+Fork no oficial basado en Open Parsec 0.2.0 (ver `UPSTREAM.md` y `LICENSE`, MIT). Esta version corrige el recorte del contenido en ventanas angostas (por ejemplo, una columna de niri de ~920 px o el minimo de 820 px):
+
+- **Barra lateral fija a la izquierda**: la barra ya no se expande por culpa del boton Start (que tiene `hexpand`); antes GTK le asignaba la mitad del espacio extra y la centraba, corriendo el menu y el dashboard hacia la derecha. Ahora conserva 252 px y el `Gtk.Stack` ocupa todo el ancho restante.
+- **Dashboard adaptable**: las cinco tarjetas de rendimiento pasan a un `Gtk.FlowBox` (5 en fila en ventanas anchas, 3+2 en angostas), el nombre del host se elide y las tarjetas de pantalla ya no fuerzan ancho.
+- **Pantallas**: los combos de modo y codec se eliden, los campos de resolucion personalizada se acomodan en dos filas y las tarjetas se ajustan al ancho.
+- **Ajustes, perfiles y registro**: Ajustes apila sus dos columnas debajo de ~900 px, los perfiles usan un `Gtk.FlowBox` (2 columnas o 1 segun el ancho) y la barra del registro separa busqueda/acciones de los filtros.
+- **Pruebas**: pruebas nuevas para `ellipsize_combo` y el umbral de columnas (`is_narrow_layout`); suite completa en 56 pruebas. Verificado en headless con Broadway a 820, 920 y 1180 px en ingles, espanol y frances sin scroll horizontal en ninguna pagina.
+- **Paquetes y docs**: version `0.2.0-mejorado8`.
+
+Artefactos de la release `v0.2.0-mejorado8`:
+
+- `open-parsec_0.2.0_amd64.deb` + `.sha256`
+- `open-parsec-0.2.0-x86_64.AppImage` + `.sha256`
+- `open-parsec-0.2.0-linux-x86_64.tar.gz` + `.sha256`
+- `open-parsec-0.2.0-source.tar.gz` + `.sha256` (usado por el PKGBUILD de Arch y el template de Void)
+
+Ver `docs/INSTALL.md` para instalacion, requisitos y desinstalacion.
+
+---
+
 ## 0.2.0-mejorado7 (fork no oficial)
 
 Fork no oficial basado en Open Parsec 0.2.0 (ver `UPSTREAM.md` y `LICENSE`, MIT). Esta version suma minimizar, mueve el menu a la izquierda y amplia compatibilidad de escritorios:

@@ -7,7 +7,7 @@
 **Host de Parsec para Linux con captura DRM/Vulkan, codificación por hardware (NVENC) y soporte multi-distribución.**
 
 [![Licencia](https://img.shields.io/badge/licencia-MIT-8A2BE2?style=for-the-badge)](LICENSE)
-[![Versión](https://img.shields.io/badge/versión-0.2.0--mejorado7-8A2BE2?style=for-the-badge)](https://github.com/Nubyunix/open-parsec-mejorado/releases/tag/v0.2.0-mejorado7)
+[![Versión](https://img.shields.io/badge/versión-0.2.0--mejorado8-8A2BE2?style=for-the-badge)](https://github.com/Nubyunix/open-parsec-mejorado/releases/tag/v0.2.0-mejorado8)
 [![Plataformas](https://img.shields.io/badge/Ubuntu%20·%20Arch%20·%20Void-8A2BE2?style=for-the-badge)](#-instalación)
 [![Systemd / runit](https://img.shields.io/badge/systemd%20%2F%20runit-compatible-8A2BE2?style=for-the-badge)](#-instalación)
 
